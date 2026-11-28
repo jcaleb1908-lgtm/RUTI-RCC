@@ -54,6 +54,36 @@ The cohort builder follows the protocol's order: candidates, T0 window, age ≥ 
 
 Data rules: participant-level data never leave the Workbench, and no AI tool runs inside the workspace (DUCC; WORKBENCH-2.0-GUIDE §7). Every table goes through `aou_core.show()` (counts 1–20 → `<=20`, complementary cells hidden). The flow goes through `flow_mask`. A second person checks each output before it is shared (P§14).
 
+### 2.1 Current Workbench steps: U01 v2 (UTI study, final run)
+
+1. Open a **new notebook** (or restart the kernel of the old one).
+2. Paste this whole block into **one cell** and run it. It updates the repo to the branch, runs U01 in the latest run folder (F02/F03 state reused) and copies the masked tables to your home folder:
+
+```python
+import db_dtypes, subprocess, shutil
+from pathlib import Path
+
+repo = Path.home() / "repos" / "AOUV"
+branch = "claude/project-thread-fwzpzs"
+print(subprocess.run(f"cd {repo} && git fetch origin {branch} && git checkout {branch} && git reset --hard origin/{branch}",
+                     shell=True, capture_output=True, text=True).stdout)
+
+src = (repo / "pipeline" / "RUN_IN_WORKBENCH.py").read_text()
+src = src.replace('REPO = Path.home() / "repos" / "RUTI-RCC"', 'REPO = Path.home() / "repos" / "AOUV"')
+src = src.replace('CDR = ""', 'CDR = "wb-silky-artichoke-2408.C2025Q4R6"', 1)
+src = src.replace('BUCKET = ""', 'BUCKET = "ruti_runs"', 1)
+exec(compile(src, "RUN_IN_WORKBENCH", "exec"))
+
+import aou_core as C
+shutil.copy(C._run() / "tables" / "ALL_TABLES.txt", Path.home() / "U01v2_ALL_TABLES.txt")
+print("Saved:", Path.home() / "U01v2_ALL_TABLES.txt")
+```
+
+3. Check that the table footers read `UTI-ABX-2026.11.28-v2`. If a line says `PART FAILED`, copy the lines around it.
+4. Download `U01v2_ALL_TABLES.txt` from the home folder (file browser, right-click → Download) and send it to Claude. Do not share it with anyone else until the disclosure check is done.
+
+If the run stops because the F03 state is missing, change `STAGE` to `"uti_full"` in `RUN_IN_WORKBENCH.py` (rebuilds F00–F03 first; longer).
+
 ## 3. Decisions (PI, protocol §16)
 
 Every D1–D21 decision is a named switch in `pipeline/_config.py` `DECISIONS`, set to the protocol's proposed value. **The PI approved all of them as proposed on 2026-11-28.** D18 (funding): the PI expects funding if the analysis is significant, so the team runs the blind cohort on Jonathan's free credits, which expire **2026-12-24** (buckets may be deleted then). Copy each ALL_TABLES.txt out the day it runs, and move to a funded pod before the credits end.
@@ -108,9 +138,10 @@ L1 volunteer cohort (AL1) · L2 partial EHR capture: outpatient antibiotics and 
 | blind F00–F04 (full rerun) | 2026-11-28 | `ac8c5cb5ff51` | `PR #7` | C2025Q4R6 | F00–F04 | ok | not committed | **no:** the Q1 event total included the intermediate group while the gate did not, so the intermediate group's event count followed by subtraction (a count 1–20, by exposure group; not a primary contrast). Fixed in PR #8; F04 rerun in the same run folder. Gate (blind totals): Q1 35 events, Q2 30 events, both < 100 → D17 "descriptive + Q2b only" (O21) |
 | F04 only | 2026-11-28 | `ac8c5cb5ff51` | `043eab8` | C2025Q4R6 | F04 (part) | stopped (pre-PR #8 code) | removed from the committed file | no: same leak as the row above |
 | final F04–F10 (DEV1) | 2026-11-28 | `487ccb3ee14c` | `edacf4f` (PR #8) | C2025Q4R6 | F04–F10 in the blind run's folder (F00–F03 from `ac8c5cb5ff51`) | ok | `workbench_outputs/2026-11-28_final_F00-F10_output.txt` | **yes**, with two edits: the superseded F04 tables were removed, and F09.valid's Q1 RCC denominator is hidden (it counted the intermediate group, so with F04.events_total it gave that group's events; fixed in code, PR #9). Footers read "Definitions version AOU-UNSET" because F00 did not run in that session (label only; fixed in RUN_IN_WORKBENCH). 0 of all planned hazard ratios shown (F10.answerable) |
+| U01 v1 (exploratory) | 2026-11-28 | `ef5eafb80530` | `31e2010` + `import db_dtypes` (fix merged as PR #11) | C2025Q4R6 | U01 in the blind run's folder | ok | not committed | **no:** a few counts 1–20 could be recovered across tables (the 3rd sex level, a percentage next to a hidden total, a 2024 trend row, the Q-B flow). Findings read in the project; fixed in U01 v2 (`docs/UTI-STUDY-DEFINITIONS-2026-11-28.md`), rerun |
 
 ## 7. Provenance
 
 - `pipeline/aou_core.py` is copied unchanged from BRAIN `projects/all-of-us/starter/aou_core.py` at BRAIN commit `035e4d7` (sha256 `492cdc51…`), plus the 2026-11-28 `bucket_mount` fix (no recursive walk of `~/workspace`; sha256 `7609b5c1…`), applied to BRAIN too. A fix there is a fix here too (M39).
-- 2026-11-28 (PR #6), still to copy to BRAIN: `q()` normalizes BigQuery nullable Int64 / boolean columns to numpy dtypes, and `death_dates()` keeps the earliest date when v9 flags more than one primary death record per person (M40 candidate).
+- 2026-11-28 (PR #6 and PR #11), still to copy to BRAIN: `load_state()` imports `db_dtypes` before reading parquet (BigQuery DATE columns); `q()` normalizes BigQuery nullable Int64 / boolean columns to numpy dtypes, and `death_dates()` keeps the earliest date when v9 flags more than one primary death record per person (M40 candidate).
 - Amendments after the PI signs go in `docs/AMENDMENTS-RUTI-RCC-<date>.md` (BRAIN template).

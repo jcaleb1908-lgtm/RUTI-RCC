@@ -559,6 +559,24 @@ def test_uti_end_to_end():
     """U01 (UTI, recurrence and antibiotics; 2026-11-28 redesign): F00-F03 then U01 on a synthetic CDR with
     follow-up creatinine and prophylaxis courses."""
     db = build_cdr(extra_uti=True)
+    # control outcomes and another kidney marker: C. difficile codes, a tendon code with a wrong name (must be dropped by
+    # the name check), cystatin C tests
+    db.execute("""INSERT INTO "cdr"."concept" (concept_id, concept_name, domain_id, vocabulary_id, concept_class_id,
+                  concept_code) VALUES
+                  (99000001, 'Enterocolitis due to Clostridium difficile, not specified as recurrent', 'Condition',
+                   'ICD10CM', '7-char billing code', 'A04.72'),
+                  (99000002, 'Unrelated condition', 'Condition', 'ICD10CM', '6-char billing code', 'M66.30'),
+                  (99000003, 'Cystatin C [Mass/volume] in Serum or Plasma', 'Measurement', 'LOINC', 'Lab Test', '33863-2')""")
+    pids = db.execute('SELECT person_id FROM "cdr"."person" ORDER BY person_id').df()["person_id"].tolist()
+    cd = [(pid, f"{y}-{m:02d}-15") for pid in pids[::2] for y in range(2008, 2024) for m in (1, 5, 9)]
+    rows_co = ", ".join(f"({90000000 + i}, {pid}, DATE '{d}', 99000001, NULL)" for i, (pid, d) in enumerate(cd))
+    rows_co += ", " + ", ".join(f"({91000000 + i}, {pid}, DATE '2015-05-01', 99000002, NULL)" for i, pid in enumerate(pids[:50]))
+    db.execute(f'INSERT INTO "cdr"."condition_occurrence" (condition_occurrence_id, person_id, condition_start_date, '
+               f'condition_source_concept_id, visit_occurrence_id) VALUES {rows_co}')
+    rows_me = ", ".join(f"({92000000 + i}, {pid}, 99000003, DATE '{2014 + i % 9}-06-01', 1.1, NULL, NULL)"
+                        for i, pid in enumerate(pids[:200]))
+    db.execute(f'INSERT INTO "cdr"."measurement" (measurement_id, person_id, measurement_concept_id, measurement_date, '
+               f'value_as_number, unit_concept_id, value_as_concept_id) VALUES {rows_me}')
     tmp = Path(tempfile.mkdtemp())
     C.CFG.update(run_dir=str(tmp / "run"), q_override=make_q(db), cdr="cdr", version="TEST")
     RUN_CONTROL = {"new_run": True}
@@ -588,6 +606,33 @@ def test_uti_end_to_end():
     check("disclosure: no saved table (F00-F10, U01) shows a count 1-20", not bad, ", ".join(bad[:10]))
     for t in ("U01_kid_hr.csv", "U01_proph_hr.csv"):
         check(f"U01: {t} has an estimate on synthetic data", pd.read_csv(run / "tables" / t)["HR"].notna().any())
+    import aou_core as _C
+    ctrl = _C.load_state("uti_cohort")
+    txt = (run / "tables" / "ALL_TABLES.txt").read_text()
+    cc = pd.read_csv(run / "tables" / "U01_cer_controls.csv")
+    check("U01: C. difficile control has an estimate (codes resolved, events extracted)",
+          cc.loc[cc["outcome"].str.contains("difficile"), "HR"].notna().any())
+    check("U01: the tendon code with a non-tendon name is dropped by the name check",
+          cc.loc[cc["outcome"].str.contains("tendon"), "HR"].isna().all())
+    ol = pd.read_csv(run / "tables" / "U01_kid_other_labs.csv", dtype=str)
+    check("U01: cystatin C availability counted", ol.loc[ol["lab"].eq("cystatin_c"), "n_with_test_after"].ne("0").all())
+    check("U01: everyone in the cohort was treated", ctrl["treated"].all())
+    check("U01: sex is female or male for everyone (no tiny 'Missing' group to subtract)",
+          UF["sex"].isin(["Female", "Male"]).all())
+    leak = []
+    for f in sorted((run / "tables").glob("U01_*.csv")):
+        d = pd.read_csv(f, dtype=str)
+        if "n" not in d.columns:
+            continue
+        pc = [c for c in d.columns if c.startswith("pct_")]
+        hid = d["n"].eq("<=20")
+        if pc and hid.any() and d.loc[hid, pc].notna().any().any():
+            leak.append(f.name)
+    check("disclosure: no U01 row shows a percentage when its total n is hidden", not leak, ", ".join(leak))
+    tr = pd.read_csv(run / "tables" / "U01_trend_all.csv", dtype=str)
+    check("U01: trend years are index-UTI years (2008-2023)", tr["level"].astype(int).between(2008, 2023).all())
+    pf = pd.read_csv(run / "tables" / "U01_cer_flow.csv", dtype=str)
+    check("U01: Q-B flow has no small exclusion that the arm totals would reveal", len(pf) == 2)
 
 
 if __name__ == "__main__":

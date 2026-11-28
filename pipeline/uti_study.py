@@ -37,7 +37,8 @@ SPEC = dict(
     race_standalone_min=500,    # another race group is shown on its own when it has >= this many people
     egfr_years=5,               # Q-D slope window after T0
     fq_warning_date="2016-05-12",   # FDA Drug Safety Communication on fluoroquinolones
-    version="UTI-ABX-2026.11.28-v1",
+    site_min_n=300,             # Q-A models: EHR sites with fewer people (or < 21 events / non-events) are pooled
+    version="UTI-ABX-2026.11.28-v2",
 )
 MIN_EV = K.ANALYSIS["min_events_per_arm"]
 CUTOFF = pd.Timestamp(K.FOLLOWUP_CUTOFF)
@@ -67,6 +68,24 @@ PS_COVS = ["age_t0", "sex", "t0_year", "setting", "ep_type", "race_group", "inco
            "pcn_allergy", "resistant_org", "prior_uti_episodes", "prior_abx_courses", "visits_prior_year",
            "culture_done", "complicated"]
 SES_VARS = ["sex", "age_group", "race_group", "income", "education", "insurance"]
+# control outcomes extracted in U01 (ICD source codes, name-checked; the run prints every resolved name for review)
+CONTROL_CODES = {
+    "CDIFF": dict(rx_code=r"^(A04\.7[0-9]?|008\.45)$", rx_name=r"difficile"),
+    "TENDON": dict(rx_code=r"^(M66\.[2-9].*|M76\.6.*|727\.6.*|726\.71)$", rx_name=r"tendon|achilles|tendinitis"),
+}
+OTHER_KIDNEY_LABS = {"cystatin_c": r"cystatin c", "urine_albumin_creatinine": r"albumin/creatinine.*urine|microalbumin/creatinine"}
+EVENTS_BY_IDS_SQL = """SELECT person_id, condition_start_date AS date, condition_source_concept_id AS concept_id
+FROM `{CDR}.condition_occurrence`
+WHERE condition_source_concept_id IN UNNEST(@ids) AND person_id IN UNNEST(@pids)
+UNION ALL
+SELECT person_id, observation_date AS date, observation_source_concept_id AS concept_id
+FROM `{CDR}.observation`
+WHERE observation_source_concept_id IN UNNEST(@ids) AND person_id IN UNNEST(@pids)"""
+LOINC_BY_NAME_SQL = """SELECT concept_id, concept_code, concept_name FROM `{CDR}.concept`
+WHERE vocabulary_id = 'LOINC' AND REGEXP_CONTAINS(LOWER(concept_name), @rx)"""
+MEAS_BY_IDS_SQL = """SELECT person_id, measurement_date AS date, measurement_concept_id AS concept_id, value_as_number
+FROM `{CDR}.measurement`
+WHERE measurement_concept_id IN UNNEST(@ids) AND person_id IN UNNEST(@pids)"""
 
 
 def slug(s):
@@ -191,6 +210,12 @@ def build_base(D, S=None):
     F = _index_treatment(D, F)
     F["ref"] = F["E1"]
     F = B.add_covariates(D, F.reset_index(drop=True), "UTI")
+    # sex must be recorded: the stratifier has two levels, so no complementary cell can be recovered from a tiny group
+    F = F.loc[F["sex"].isin(["Female", "Male"])].reset_index(drop=True)
+    flow.append(("sex recorded as female or male", len(F)))
+    # the study is about antibiotic treatment: index UTIs confirmed by a culture alone, with no antibiotic, are left out
+    F = F.loc[F["treated"]].reset_index(drop=True)
+    flow.append((f"an antibiotic course started within +/-{SPEC['abx_window_days']} d of the index UTI (treated)", len(F)))
     F["culture_done"] = F["confirmed_culture"].astype(bool)
     F["race_group"] = _race_group(F)
     F["hisp_origin"] = _hisp_origin(D, F)
@@ -270,7 +295,7 @@ def crosstab(tid, title, F, col, cats, note=None, strata=STRATA):
         return r
     T = strata_rows(F, fn, strata)
     return C.show(tid, title, T, counts=["n"] + ncols, partitions=[tuple(["n"] + ncols)], group_cols=["stratifier"],
-                  pct={"pct_" + nc[2:]: nc for nc in ncols}, note=note, max_rows=120)
+                  deps={"pct_" + nc[2:]: [nc, "n"] for nc in ncols}, note=note, max_rows=120)
 
 
 def binary_table(tid, title, F, flag, note=None, strata=STRATA, label="yes"):
@@ -278,12 +303,30 @@ def binary_table(tid, title, F, flag, note=None, strata=STRATA, label="yes"):
     return crosstab(tid, title, G, "_b", [label, "no"], note=note, strata=strata)
 
 
+def site_group(d, y, min_n=None):
+    """EHR site as a model term: sites with < min_n people, or < MIN_EV events or non-events, are pooled into
+    'pooled small sites' (so no site term diverges and no small site is identifiable)."""
+    min_n = SPEC["site_min_n"] if min_n is None else min_n
+    s = d["site"].astype(str)
+    g = pd.DataFrame({"s": s, "y": d[y].astype(int)}).groupby("s")["y"].agg(["size", "sum"])
+    ok = g.index[(g["size"] >= min_n) & (g["sum"] >= MIN_EV) & (g["size"] - g["sum"] >= MIN_EV)]
+    out = s.where(s.isin(ok), "pooled small sites")
+    p = out.eq("pooled small sites")
+    if p.any() and (d.loc[p, y].astype(int).sum() < MIN_EV or (1 - d.loc[p, y].astype(int)).sum() < MIN_EV):
+        big = out.loc[~p].value_counts().index[0] if (~p).any() else "pooled small sites"
+        out = out.where(~p, big)       # pooled group too thin on its own: fold it into the largest site
+    return out
+
+
 def or_rows(F, y, covs_extra=(), title_vars=SES_VARS):
     """Mutually adjusted logistic model: y ~ sex + age group + race/ethnicity + income + education + insurance +
     year + covs_extra. One row per non-reference level; OR blanked when the level has < MIN_EV events or non-events."""
-    covs = [v for v in title_vars if F[v].nunique() > 1] + ["t0_year"] + [c for c in covs_extra if F[c].nunique() > 1]
     d = F.copy()
     d["_y"] = d[y].astype(int)
+    if "site" in covs_extra:
+        d["site_grp"] = site_group(d, "_y")
+        covs_extra = [c if c != "site" else "site_grp" for c in covs_extra]
+    covs = [v for v in title_vars if d[v].nunique() > 1] + ["t0_year"] + [c for c in covs_extra if d[c].nunique() > 1]
     refs = {v: REFS[v] for v in covs if v in REFS and REFS[v] in set(d[v].astype(str))}
     for v in covs:
         if v in REFS:
@@ -312,17 +355,77 @@ def or_rows(F, y, covs_extra=(), title_vars=SES_VARS):
     return out
 
 
+def pr_rows(F, y, covs_extra=(), title_vars=SES_VARS):
+    """Same model as or_rows on the risk scale: modified Poisson (log link) with SE clustered by EHR site, giving
+    adjusted prevalence ratios, and adjusted percentages by level (marginal standardization: everyone set to that
+    level, other covariates as observed). For outcomes as common as first-line treatment, PRs and adjusted
+    percentages read more directly than ORs."""
+    import statsmodels.api as sm
+    d = F.copy()
+    d["_y"] = d[y].astype(int)
+    if "site" in covs_extra:
+        d["site_grp"] = site_group(d, "_y")
+        covs_extra = [c if c != "site" else "site_grp" for c in covs_extra]
+    covs = [v for v in title_vars if d[v].nunique() > 1] + ["t0_year"] + [c for c in covs_extra if d[c].nunique() > 1]
+    refs = {v: REFS[v] for v in covs if v in REFS and REFS[v] in set(d[v].astype(str))}
+    for v in covs:
+        if v in REFS:
+            d[v] = d[v].astype(str)
+    d["t0_year"] = pd.to_numeric(d["t0_year"], errors="coerce") - 2016     # centred, so the intercept stays small
+    X, _ = C.design(d, covs, cat_ref=refs)
+    X, _ = A.drop_constant(X)
+    X, _ = A.drop_collinear(X)
+    ok = X.notna().all(axis=1)
+    Xc = sm.add_constant(X.loc[ok].astype(float), has_constant="add")
+    yy = d.loc[ok, "_y"].astype(float)
+    grp = pd.factorize(d.loc[ok, "site"].astype(str))[0]
+    try:
+        r = sm.GLM(yy, Xc, family=sm.families.Poisson()).fit(cov_type="cluster", cov_kwds={"groups": grp})
+        b, se = r.params, r.bse
+        good = np.isfinite(b).all() and np.isfinite(se).all() and np.abs(b.drop("const")).max() <= C.DIVERGENT_LOG
+    except Exception as ex:
+        print("modified Poisson failed:", type(ex).__name__, ex)
+        good = False
+    rows = []
+    for v in [x for x in title_vars if x in covs]:
+        dums = [c for c in Xc.columns if c.startswith(f"{v}[")]
+        for lev in order_levels(d, v):
+            s_ = d.loc[ok & d[v].eq(lev)]
+            ev, ne = int(s_["_y"].sum()), int((1 - s_["_y"]).sum())
+            row = {"variable": v, "level": lev}
+            if ev < MIN_EV or ne < MIN_EV or not good:
+                row["note"] = "not shown (< 21 events or non-events)" if good else "not estimable"
+                rows.append(row)
+                continue
+            Xs = Xc.copy()
+            Xs[dums] = 0.0
+            if f"{v}[{lev}]" in Xs.columns:
+                Xs[f"{v}[{lev}]"] = 1.0
+            row["adj_pct"] = 100 * float(np.clip(np.exp(Xs.values @ b.values), 0, 1).mean())
+            if lev == refs.get(v):
+                row.update(PR=1.0, note="reference")
+            elif f"{v}[{lev}]" in b.index:
+                bb, ss = b[f"{v}[{lev}]"], se[f"{v}[{lev}]"]
+                row.update(PR=float(np.exp(bb)), PR_lo=float(np.exp(bb - 1.96 * ss)), PR_hi=float(np.exp(bb + 1.96 * ss)),
+                           p=float(2 * (1 - _ncdf(abs(bb / ss)))), note="")
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
 # =============================================================================
 # Q-A trends and interrupted time series
 # =============================================================================
-def its(F, label_rows):
+def its(F, label_rows, cut=None, end=None):
     """Segmented logistic regression of fluoroquinolone (vs any other antibiotic) on time, with a level and slope
-    change at the FDA safety communication. Rows: (label, mask)."""
+    change at the FDA safety communication (or at `cut`, using index UTIs before `end`: the placebo-date negative
+    control). Rows: (label, mask)."""
     import statsmodels.api as sm
-    cut = pd.Timestamp(SPEC["fq_warning_date"])
+    cut = pd.Timestamp(cut or SPEC["fq_warning_date"])
     rows = []
     for lab, msk in label_rows:
         d = F.loc[msk & F["treated"]]
+        if end is not None:
+            d = d.loc[d["T0"] < pd.Timestamp(end)]
         y = d["guideline_group"].eq("Fluoroquinolone").astype(float)
         t = (d["T0"] - cut).dt.days / 365.25
         post = (d["T0"] >= cut).astype(float)
@@ -359,10 +462,9 @@ def build_cer(D, F):
     cs = D["courses"]
     m = G[["person_id", "T0"]].reset_index().merge(cs[["person_id", "c_start"]], on="person_id")
     wash = m.loc[(m["c_start"] < m["T0"]) & (m["c_start"] >= m["T0"] - SPEC["washout_days"] * DAY), "index"].unique()
-    G = G.loc[~G.index.isin(wash)]
-    flow.append((f"no antibiotic course of any class in the {SPEC['washout_days']} d before (new user)", len(G)))
-    G = G.loc[G["fu_end"] > G["T0"]]
-    flow.append(("alive with EHR activity after the antibiotic start", len(G)))
+    G = G.loc[~G.index.isin(wash) & (G["fu_end"] > G["T0"])]
+    flow.append((f"no antibiotic course of any class in the {SPEC['washout_days']} d before (new user), alive with EHR "
+                 "activity after the antibiotic start", len(G)))
     # 30-day treatment failure: a new urinary-indicated course, or an upper-UTI code, on days 4-30
     lo, hi = 3, SPEC["fail_days"]
     cu = cs.loc[cs["urinary"], ["person_id", "c_start"]].rename(columns={"c_start": "date"})
@@ -386,8 +488,10 @@ def build_cer(D, F):
     return G, flow
 
 
-def iptw_cox(G, time, event, covs, levels=ARMS, labels=None):
-    """IPTW (stabilized, truncated) Cox with site strata, robust SE. Returns rows per comparator vs levels[0]."""
+def iptw_cox(G, time, event, covs, levels=ARMS, labels=None, dr=False):
+    """IPTW (stabilized, truncated) Cox with site strata, robust SE. Returns rows per comparator vs levels[0].
+    dr=True: doubly robust version, the weighted Cox also adjusted for every propensity-score covariate, so any
+    imbalance the weights leave is adjusted in the outcome model too."""
     ARM_LABEL = labels or globals()["ARM_LABEL"]
     lv = [x for x in levels if (G["arm"] == x).any()]
     evs = {a: int(G.loc[G["arm"].eq(a), event].sum()) for a in lv}
@@ -398,17 +502,58 @@ def iptw_cox(G, time, event, covs, levels=ARMS, labels=None):
     cv = [c for c in covs if c in G and G[c].astype(str).nunique() > 1]
     sw, info = O.person_weights(G, "arm", lv, cv)
     X = O.expo_matrix(G, "arm", lv)
-    fit = O.cox_fit(G, [X], w=sw.values, strata=K.ANALYSIS["site_stratum"], time=time, event=event)
+    parts = [X]
+    if dr:
+        Xc = info["X"].copy()
+        Xc.index = G.index
+        Xc, _ = A.drop_constant(Xc)
+        Xc, _ = A.drop_collinear(pd.concat([X, Xc], axis=1))
+        parts = [Xc]
+    fit = O.cox_fit(G, parts, w=sw.values, strata=K.ANALYSIS["site_stratum"], time=time, event=event)
+    for _ in range(2):           # doubly robust: a diverged nuisance column (sparse covariate level) is dropped, refit
+        bad = [n for n in (fit.get("divergent") or []) if not n.startswith("arm[")]
+        if not dr or not bad or len(bad) != len(fit.get("divergent") or []):
+            break
+        parts = [parts[0].drop(columns=bad)]
+        fit = O.cox_fit(G, parts, w=sw.values, strata=K.ANALYSIS["site_stratum"], time=time, event=event)
+    names = list(pd.concat(parts, axis=1).columns)
     for a in levels[1:]:
         lab = f"{ARM_LABEL[a]} vs {ARM_LABEL[levels[0]]}"
         if a not in lv or evs[a] < MIN_EV:
             rows.append({"comparison": lab, "note": f"not shown (< {MIN_EV} events in an arm)"})
             continue
-        j = list(X.columns).index(f"arm[{a}]")
+        if f"arm[{a}]" not in names:
+            rows.append({"comparison": lab, "note": "not estimable"})
+            continue
+        j = names.index(f"arm[{a}]")
         b, se = fit["beta"][j], fit["se"][j]
+        if fit.get("divergent") or not (np.isfinite(b) and np.isfinite(se)):
+            rows.append({"comparison": lab, "note": "not estimable"})
+            continue
         rows.append({"comparison": lab, "HR": float(np.exp(b)), "lo": float(np.exp(b - 1.96 * se)),
-                     "hi": float(np.exp(b + 1.96 * se)), "p": float(2 * (1 - _ncdf(abs(b / se)))),
-                     "note": "not estimable" if fit.get("divergent") else ""})
+                     "hi": float(np.exp(b + 1.96 * se)), "p": float(2 * (1 - _ncdf(abs(b / se)))), "note": ""})
+    return rows
+
+
+def balance_rows(G, covs, levels, labels):
+    """Covariate balance of the IPTW used in iptw_cox: max |SMD| before and after weighting, number of design
+    terms with |SMD| > 0.1 after weighting, and the weight distribution (p1 / p50 / p99). No counts."""
+    lv = [x for x in levels if (G["arm"] == x).any()]
+    if len(lv) < 2:
+        return []
+    cv = [c for c in covs if c in G and G[c].astype(str).nunique() > 1]
+    sw, info = O.person_weights(G, "arm", lv, cv)
+    X = info["X"]
+    a = G["arm"].values
+    rows = []
+    for lev in lv[1:]:
+        b = A.balance(X, a, lev, lv[0], sw.values)
+        rows.append({"comparison": f"{labels[lev]} vs {labels[lv[0]]}", "design_terms": len(b),
+                     "max_abs_smd_unweighted": float(b["smd_unweighted"].abs().max()),
+                     "max_abs_smd_weighted": float(b["smd_weighted"].abs().max()),
+                     "terms_abs_smd_over_0.1_weighted": int((b["smd_weighted"].abs() > 0.1).sum()),
+                     "worst_term_weighted": str(b.loc[b["smd_weighted"].abs().idxmax(), "term"])})
+    rows.append({"comparison": "stabilized weights p1 / p50 / p99", "worst_term_weighted": C.pctl(sw, (1, 50, 99))})
     return rows
 
 
@@ -465,6 +610,68 @@ def weighted_cif(G, time, event, death, covs, at=(SPEC["recur_days"] - 1) / 365.
 
 
 # =============================================================================
+# CONTROL OUTCOMES AND OTHER KIDNEY LABS (extracted in U01)
+# =============================================================================
+def extract_controls(pids):
+    """Control-outcome events (C. difficile, tendon rupture or tendinitis) for these persons, by ICD source code with a
+    name check. Returns ({set: events DataFrame(person_id, date)}, resolved-concept table for the review print)."""
+    rx = "|".join(f"({v['rx_code']})" for v in CONTROL_CODES.values())
+    con = C.q(R.CONCEPT_BY_CODE_SQL, [C.A("vocabs", "STRING", ["ICD10CM", "ICD9CM"]), C.S("rx", "STRING", rx)],
+              "control codes")
+    out, keep = {}, []
+    for k, v in CONTROL_CODES.items():
+        c = con.loc[con["concept_code"].astype(str).str.match(v["rx_code"])]
+        ok = c["concept_name"].astype(str).str.lower().str.contains(v["rx_name"])
+        print(f"{k}: {int(ok.sum())} codes kept, {int((~ok).sum())} dropped by the name check")
+        for _, r in c.iterrows():
+            print(f"   {'keep' if r['concept_name'] and re.search(v['rx_name'], str(r['concept_name']).lower()) else 'DROP'} "
+                  f"{r['vocabulary_id']} {r['concept_code']} {r['concept_name']}")
+        keep.append(c.loc[ok].assign(set_key=k))
+    K_ = pd.concat(keep) if keep else pd.DataFrame(columns=["concept_id", "set_key"])
+    ev = pd.DataFrame(columns=["person_id", "date", "concept_id"])
+    if len(K_) and len(pids):
+        ev = C.q(EVENTS_BY_IDS_SQL, [C.A("ids", "INT64", K_["concept_id"].astype(int).unique().tolist()),
+                                     C.A("pids", "INT64", [int(x) for x in pids])], "control events",
+                 max_gib=K.RUN["max_gib"])
+    ev["date"] = pd.to_datetime(ev["date"])
+    ev = ev.merge(K_[["concept_id", "set_key"]], on="concept_id")
+    for k in CONTROL_CODES:
+        out[k] = ev.loc[ev["set_key"].eq(k), ["person_id", "date"]]
+    return out, K_
+
+
+def extract_kidney_labs(pids):
+    """Cystatin C and urine albumin/creatinine measurements (LOINC, by name) for these persons: availability check."""
+    out = {}
+    for k, rx in OTHER_KIDNEY_LABS.items():
+        con = C.q(LOINC_BY_NAME_SQL, [C.S("rx", "STRING", rx)], f"LOINC {k}")
+        print(f"{k}: {len(con)} LOINC concepts by name:", "; ".join(con["concept_name"].astype(str).head(12)))
+        m = pd.DataFrame(columns=["person_id", "date", "concept_id", "value_as_number"])
+        if len(con) and len(pids):
+            m = C.q(MEAS_BY_IDS_SQL, [C.A("ids", "INT64", con["concept_id"].astype(int).tolist()),
+                                      C.A("pids", "INT64", [int(x) for x in pids])], f"measurements {k}",
+                    max_gib=K.RUN["max_gib"])
+        m["date"] = pd.to_datetime(m["date"])
+        out[k] = m
+    return out
+
+
+def event_after(ev, G, t0col, days=None, prior_days=None):
+    """First control event in (T0, T0 + days] (days None = to fu_end), censored at fu_end. prior = an event in the
+    prior_days before T0 (None = any time before): those people are left out of that control analysis."""
+    m = G[["person_id", t0col]].reset_index().merge(ev, on="person_id")
+    dd = (m["date"] - m[t0col]).dt.days
+    first = m.loc[dd > 0].groupby("index")["date"].min()
+    pr = m.loc[(dd <= 0) & ((dd > -prior_days) if prior_days else True), "index"].unique()
+    t_ev = R.dmap(G.index.to_series(), first)
+    end = G["fu_end"] if days is None else R.row_min([G["fu_end"], G[t0col] + days * DAY])
+    e = t_ev.notna() & (t_ev <= end)
+    stop = t_ev.where(e, end)
+    t = ((stop - G[t0col]).dt.days.clip(lower=1)) / 365.25
+    return t, e.astype(int), pd.Series(G.index.isin(pr), index=G.index)
+
+
+# =============================================================================
 # Q-C prophylaxis
 # =============================================================================
 def build_proph(D, F):
@@ -486,6 +693,8 @@ def build_proph(D, F):
     P["hisp_origin"] = _hisp_origin(D, P)
     P["age_group"] = pd.cut(P["age_t0"], [0, 45, 65, 200], right=False, labels=["18-44", "45-64", "65+"]).astype(str)
     P["arm"] = P["agent"]
+    uc = D["uti_codes"][["person_id", "date"]].merge(P[["person_id", "p_start"]].reset_index(), on="person_id")
+    P["starts_at_uti"] = P.index.isin(uc.loc[(uc["date"] - uc["p_start"]).dt.days.abs() <= 7, "index"].unique())
     nx = _next_episode(D, P.assign(after=P["p_start"] + 7 * DAY), "after")
     for nm, end in (("ontx", R.row_min([P["fu_end"], P["p_end"]])),
                     ("itt12", R.row_min([P["fu_end"], P["p_start"] + 365 * DAY]))):
@@ -513,6 +722,9 @@ def build_kidney(D, F):
     base = m.loc[(m["date"] < m["T0"]) & (m["date"] >= m["T0"] - 730 * DAY)].sort_values(["index", "date"])
     b = base.groupby("index")["egfr"].last()
     K_["egfr_base"] = K_.index.to_series().map(b)
+    nt = base.groupby("index").size()
+    K_["n_egfr_tests_base"] = pd.cut(K_.index.to_series().map(nt).fillna(0), [0, 1, 2, 4, 7, 1e6], right=False,
+                                     labels=["0", "1", "2-3", "4-6", "7+"]).astype(str)
     K_ = K_.loc[K_["egfr_base"].notna()]
     flow.append(("an eGFR in the 2 years before the landmark", len(K_)))
     K_["egfr_base_cat"] = pd.cut(K_["egfr_base"], [0, 30, 60, 90, 1e4], right=False,
