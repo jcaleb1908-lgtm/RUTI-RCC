@@ -82,15 +82,15 @@ exec(compile(src, "RUN_IN_WORKBENCH", "exec"))
 
 import aou_core as C
 txt = (C._run() / "tables" / "ALL_TABLES.txt").read_text()
-u01 = txt[txt.rfind("\n--- U01.flow "):]
-out = Path.home() / "U01v4_TABLES.txt"
-out.write_text(u01)
-print("Saved:", out, "| tables:", u01.count("\n--- U01."), "| v4 footers:", u01.count("UTI-ABX-2026.11.28-v4"))
+out = Path.home() / "COMPLETE_TABLES_v4.txt"
+out.write_text(txt)
+print("Saved:", out, "| F00-F10 tables:", sum(txt.count(f"\n--- F{i:02d}.") for i in range(11)),
+      "| U01 tables:", txt.count("\n--- U01."), "| U01 v4 footers:", txt.count("UTI-ABX-2026.11.28-v4"))
 ```
 
-   The cell first deletes every earlier run output (`CLEAN_OUTPUTS = True` in `RUN_IN_WORKBENCH.py`): all older run folders, everything in the latest run folder except `state/` and `config_snapshot.json`, and the `U01v*TABLES*.txt` files in the home folder. The saved F02/F03 state stays, so F00–F03 do not rerun. This cannot be undone.
-3. The last printed line should show 56 tables and 56 v4 footers. If a line in the cell output says `PART FAILED`, copy the lines around it.
-4. Download `U01v4_TABLES.txt` from the home folder (file browser, right-click → Download) and send it to Claude. Do not share it with anyone else until the disclosure check is done.
+   The cell first deletes every earlier run output (`CLEAN_OUTPUTS = True` in `RUN_IN_WORKBENCH.py`): all older run folders, everything in the latest run folder except `state/`, `config_snapshot.json` and the newest copy of every F00–F10 table, and the `U01v*TABLES*.txt` and `COMPLETE_TABLES*.txt` files in the home folder. U01 v4 then adds its tables, so `ALL_TABLES.txt` is complete: every F00–F10 analysis plus U01 v4, with no old U01 versions. The saved F02/F03 state stays, so F00–F03 do not rerun. This cannot be undone.
+3. The last printed line should show the F00–F10 table count (over 0), 56 U01 tables and 56 U01 v4 footers. If a line in the cell output says `PART FAILED`, copy the lines around it.
+4. Download `COMPLETE_TABLES_v4.txt` from the home folder (file browser, right-click → Download) and send it to Claude. Do not share it with anyone else until the disclosure check is done.
 
 Every table now ends with a `Method:` line: what the table or model is, what it accounts for and why it was produced. Each run also writes an **unmasked** copy of every table to `runs/<run>/internal_unmasked/ALL_TABLES_UNMASKED_WORKBENCH_ONLY.txt`, for manual review inside the Workbench. That file never leaves the Workbench: it is not downloaded, not sent to Claude and not committed (All of Us dissemination policy, counts 1–20).
 

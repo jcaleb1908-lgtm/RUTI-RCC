@@ -85,7 +85,8 @@ def clean_outputs(keep_run=None, roots=None, home=None):
     """Delete every earlier run output before a final run (Jonathan, 2026-11-28).
     In each run root (default: the configured one plus ~/runs and ./runs): every run folder is deleted, except
     keep_run, where only state/ (the F02/F03 participant-level parquet U01 reuses, never copied out) and
-    config_snapshot.json stay; its tables/, internal_unmasked/, sql/ and anything else are deleted. In the home folder
+    config_snapshot.json stay, and tables/ALL_TABLES.txt keeps only the newest copy of every non-U01 table; everything
+    else there (other tables, internal_unmasked/, sql/) is deleted. In the home folder
     the copied-out U01 table files (U01v*TABLES*.txt) are deleted. Returns the deleted paths."""
     import shutil
     home = Path(home) if home else Path.home()
@@ -107,13 +108,29 @@ def clean_outputs(keep_run=None, roots=None, home=None):
             if not d.is_dir():
                 continue
             if keep is not None and d.resolve() == keep:
+                # keep the newest copy of every earlier-cell table (F00-F10): U01 then appends to the same file, so
+                # ALL_TABLES.txt ends up complete (all analyses) with no stale U01 versions
+                at = d / "tables" / "ALL_TABLES.txt"
+                kept = ""
+                if at.exists():
+                    blocks = re.split(r"(?m)^(?=\n?--- )", at.read_text())
+                    last = {}
+                    for b in blocks:
+                        m = re.match(r"\n?--- (\S+) ", b)
+                        if m and not m.group(1).startswith("U01."):
+                            last[m.group(1)] = b
+                    kept = "".join(last.values())
                 for sub in sorted(d.iterdir()):
                     if sub.name not in ("state", "config_snapshot.json"):
                         rm(sub)
+                if kept:
+                    (d / "tables").mkdir(parents=True, exist_ok=True)
+                    at.write_text(kept)
             else:
                 rm(d)
-    for f in sorted(home.glob("U01v*TABLES*.txt")):
-        rm(f)
+    for pat in ("U01v*TABLES*.txt", "COMPLETE_TABLES*.txt"):
+        for f in sorted(home.glob(pat)):
+            rm(f)
     return gone
 
 
