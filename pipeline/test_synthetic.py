@@ -234,9 +234,10 @@ def concrete(code):
     return code[:-1] + ("0" if not code[:-1].endswith(".") else "0") if code.endswith("*") else code
 
 
-def build_cdr(seed=7, n=600):
+def build_cdr(seed=7, n=600, extra_uti=False):
     import duckdb
     rng = np.random.default_rng(seed)
+    rng2 = np.random.default_rng(seed + 1)
     cid = iter(range(10_000_000, 99_000_000))
     concept, anc, rel = [], [], []
 
@@ -362,6 +363,22 @@ def build_cdr(seed=7, n=600):
                 DEATH.append((p, dd + pd.Timedelta(days=30), True))
         if rng.random() < .1:
             PO.append((next(oid), p, e1 - pd.Timedelta(days=300), code_id[("CPT4", "74176")], code_id[("CPT4", "74176")]))
+        if extra_uti:   # U01 data: follow-up creatinine and prophylaxis (separate generator; RCC data unchanged)
+            base_cr = float(rng2.uniform(.6, 1.2)); drift = float(rng2.choice([0.0, 0.15, 0.5], p=[.5, .3, .2]))
+            for j, dd in enumerate((500, 1100, 1700, 2300)):
+                ME.append((next(oid), p, code_id[("LOINC", "2160-0")], e1 + pd.Timedelta(days=dd),
+                           base_cr * (1 + drift * j) + float(rng2.normal(0, .05)), unit["mg/dL"], None))
+            if rng2.random() < .3:
+                ag = str(rng2.choice(["nitrofurantoin", "cephalexin", "methenamine", "tmpsmx"]))
+                for dd in (400, 440, 480, 520):
+                    if ag == "tmpsmx":
+                        rx(p, e1 + pd.Timedelta(days=dd), "", cid_=tmpsmx, days=30)
+                    else:
+                        rx(p, e1 + pd.Timedelta(days=dd), ag, days=30)
+                if rng2.random() < .4:
+                    d = e1 + pd.Timedelta(days=int(rng2.integers(560, 900)))
+                    dx(p, d, "ICD10CM" if d >= T(K.ICD10_START) else "ICD9CM", "N39.0" if d >= T(K.ICD10_START) else "599.0")
+                    rx(p, d, "ciprofloxacin", days=5)
     # CO visit ids, ext tables
     db = duckdb.connect(); db.execute('CREATE SCHEMA "cdr"')
     frames = {
@@ -529,11 +546,53 @@ def test_end_to_end():
           not any(re.search(C.COUNT_RX, c) for c in res.columns), str([c for c in res.columns if re.search(C.COUNT_RX, c)]))
     bad = scan_tables(run)
     check("disclosure: no saved table (F00-F10) shows a count 1-20", not bad, ", ".join(bad[:10]))
+    # no Q1 denominator may include the intermediate group's events (F04 leak, then F09.valid, 2026-11-28)
+    V = pd.read_csv(run / "tables" / "F09_valid.csv")
+    v_of = V.loc[V["question"].eq("Q1") & V["item_group"].eq("RCC events"), "of_n"].astype(str).unique()
+    txt = (run / "tables" / "ALL_TABLES.txt").read_text()
+    m = re.findall(r"--- F04\.events_total Q1[^\n]*\n[^\n]*\n\s*\S+\s+(\S+)", txt)
+    check("disclosure: F09.valid Q1 RCC denominator equals the F04 Q1 event total (recurrent + single)",
+          len(v_of) == 1 and bool(m) and v_of[0] == m[-1], f"{v_of} vs {m}")
+
+
+def test_uti_end_to_end():
+    """U01 (UTI, recurrence and antibiotics; 2026-11-28 redesign): F00-F03 then U01 on a synthetic CDR with
+    follow-up creatinine and prophylaxis courses."""
+    db = build_cdr(extra_uti=True)
+    tmp = Path(tempfile.mkdtemp())
+    C.CFG.update(run_dir=str(tmp / "run"), q_override=make_q(db), cdr="cdr", version="TEST")
+    RUN_CONTROL = {"new_run": True}
+    code_hash = hashlib.sha256(b"test").hexdigest()[:12]
+    for cell in ["F00_setup", "F01_inventory", "F02_extract", "F03_phenotypes"]:
+        C.STATE["failed"] = []
+        exec(compile((HERE / f"{cell}.py").read_text(), cell, "exec"), {"RUN_CONTROL": RUN_CONTROL, "CODE_HASH": code_hash,
+                                                                        "__name__": "__main__"})
+    run = Path(C.CFG["run_dir"])
+    import uti_study as U
+    U.MIN_EV = 1
+    C.STATE["failed"] = []
+    exec(compile((HERE / "U01_uti_study.py").read_text(), "U01_uti_study", "exec"), {"RUN_CONTROL": RUN_CONTROL,
+                                                                                 "CODE_HASH": code_hash, "__name__": "__main__"})
+    check("end-to-end: U01 ran with no failed part", not C.STATE["failed"], "; ".join(C.STATE["failed"]))
+    UF = C.load_state("uti_cohort")
+    check("U01: one index UTI per person, age >= 18, index in 2008-2023",
+          UF["person_id"].is_unique and (UF["age_t0"] >= 18).all() and UF["E1"].between(T("2008-01-01"), T("2023-12-31")).all())
+    check("U01: uncomplicated cystitis is women only, lower UTI, not inpatient",
+          UF.loc[UF["uncomplicated_cystitis"], "sex"].eq("Female").all()
+          and UF.loc[UF["uncomplicated_cystitis"], "ep_type"].eq("lower").all()
+          and not UF.loc[UF["uncomplicated_cystitis"], "setting"].eq("inpatient").any())
+    check("U01: the next UTI episode is always after the index", not (UF["next_ep"] <= UF["E1"]).any())
+    hr = pd.read_csv(run / "tables" / "U01_cer_hr.csv")
+    check("U01: Q-B hazard ratios estimated on synthetic data", hr["HR"].notna().any())
+    bad = scan_tables(run)
+    check("disclosure: no saved table (F00-F10, U01) shows a count 1-20", not bad, ", ".join(bad[:10]))
+    for t in ("U01_kid_hr.csv", "U01_proph_hr.csv"):
+        check(f"U01: {t} has an estimate on synthetic data", pd.read_csv(run / "tables" / t)["HR"].notna().any())
 
 
 if __name__ == "__main__":
     for t in [test_code_rx, test_episodes, test_recurrence, test_courses, test_prophylaxis, test_rcc, test_egfr, test_history,
-              test_models, test_end_to_end]:
+              test_models, test_end_to_end, test_uti_end_to_end]:
         print(f"\n## {t.__name__}")
         t()
     print("\n" + ("all tests passed" if not FAILS else f"{len(FAILS)} FAILED: " + "; ".join(FAILS)))
