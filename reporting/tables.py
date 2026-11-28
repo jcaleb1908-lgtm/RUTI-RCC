@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 
-HEAD = re.compile(r"^--- (F\d\d\w*)\.(\S+) (.*) ---$")
+HEAD = re.compile(r"^--- ((?:F|U)\d\d\w*)\.(\S+) (.*) ---$")
 
 
 def read_all(path):
@@ -26,9 +26,13 @@ def read_all(path):
             continue
         cell, tid, title = m.groups()
         body, j = [], i + 1
-        while j < len(lines) and not lines[j].startswith("Note:") and not HEAD.match(lines[j]):
+        while j < len(lines) and not lines[j].startswith(("Note:", "Method:")) and not HEAD.match(lines[j]):
             if lines[j].strip():
                 body.append(lines[j])
+            j += 1
+        method = ""
+        if j < len(lines) and lines[j].startswith("Method:"):
+            method = lines[j][7:].strip()
             j += 1
         note = lines[j][5:].strip() if j < len(lines) and lines[j].startswith("Note:") else ""
         df = parse_block(body)
@@ -36,7 +40,7 @@ def read_all(path):
         qm = re.match(r"(Q\d\w*)\b", title)
         if qm and tid in ("flow", "table1", "arms", "timing", "events_total"):
             key += " " + qm.group(1)
-        out[key] = {"title": title, "df": df, "note": note}
+        out[key] = {"title": title, "df": df, "note": note, "method": method}
         i = j + 1
     return out
 

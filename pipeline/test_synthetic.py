@@ -687,13 +687,19 @@ def test_uti_end_to_end():
                 (rr / name / sub).mkdir(parents=True)
                 (rr / name / sub / "x.txt").write_text("x")
         (rr / "latest" / "config_snapshot.json").write_text("{}")
+        (rr / "latest" / "tables" / "ALL_TABLES.txt").write_text(
+            "\n--- F00.a A ---\nold\nNote: x\n\n--- U01.flow F ---\nv1\nNote: x\n\n--- F00.a A ---\nnew\nNote: x\n"
+            "\n--- F05.b B ---\nb\nNote: x\n\n--- U01.flow F ---\nv3\nNote: x\n")
         (rr / "LATEST.txt").write_text("latest")
         (td / "U01v3_TABLES.txt").write_text("x"); (td / "keep_me.txt").write_text("x")
         C.clean_outputs(keep_run=rr / "latest", roots=[rr], home=td)
         check("clean_outputs: old run folders deleted, latest keeps only state/ and config_snapshot.json",
               sorted(p.name for p in rr.iterdir()) == ["LATEST.txt", "latest"]
-              and sorted(p.name for p in (rr / "latest").iterdir()) == ["config_snapshot.json", "state"]
+              and sorted(p.name for p in (rr / "latest").iterdir()) == ["config_snapshot.json", "state", "tables"]
               and not (td / "U01v3_TABLES.txt").exists() and (td / "keep_me.txt").exists())
+        kt = (rr / "latest" / "tables" / "ALL_TABLES.txt").read_text()
+        check("clean_outputs: keeps the newest F-table copies and drops every old U01 table",
+              "new" in kt and "old" not in kt and "F05.b" in kt and "U01." not in kt)
     U.nest_reset()
     ids = np.arange(1000, 1060)
     U.nested_show("guard_a", "guard test parent", pd.DataFrame([{"g": "x", "n": 60}]), {(0, "n"): ids}, counts=["n"])
