@@ -88,6 +88,7 @@ out.write_text(u01)
 print("Saved:", out, "| tables:", u01.count("\n--- U01."), "| v4 footers:", u01.count("UTI-ABX-2026.11.28-v4"))
 ```
 
+   The cell first deletes every earlier run output (`CLEAN_OUTPUTS = True` in `RUN_IN_WORKBENCH.py`): all older run folders, everything in the latest run folder except `state/` and `config_snapshot.json`, and the `U01v*TABLES*.txt` files in the home folder. The saved F02/F03 state stays, so F00–F03 do not rerun. This cannot be undone.
 3. The last printed line should show 56 tables and 56 v4 footers. If a line in the cell output says `PART FAILED`, copy the lines around it.
 4. Download `U01v4_TABLES.txt` from the home folder (file browser, right-click → Download) and send it to Claude. Do not share it with anyone else until the disclosure check is done.
 

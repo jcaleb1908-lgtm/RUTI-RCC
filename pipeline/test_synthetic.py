@@ -680,6 +680,20 @@ def test_uti_end_to_end():
     um = run / "internal_unmasked" / "ALL_TABLES_UNMASKED_WORKBENCH_ONLY.txt"
     check("U01: unmasked review copy is written outside tables/ (Workbench only)", um.exists()
           and not list((run / "tables").glob("*UNMASKED*")))
+    with tempfile.TemporaryDirectory() as td:
+        td = Path(td); rr = td / "runs"
+        for name in ("old1", "old2", "latest"):
+            for sub in ("state", "tables", "internal_unmasked", "sql"):
+                (rr / name / sub).mkdir(parents=True)
+                (rr / name / sub / "x.txt").write_text("x")
+        (rr / "latest" / "config_snapshot.json").write_text("{}")
+        (rr / "LATEST.txt").write_text("latest")
+        (td / "U01v3_TABLES.txt").write_text("x"); (td / "keep_me.txt").write_text("x")
+        C.clean_outputs(keep_run=rr / "latest", roots=[rr], home=td)
+        check("clean_outputs: old run folders deleted, latest keeps only state/ and config_snapshot.json",
+              sorted(p.name for p in rr.iterdir()) == ["LATEST.txt", "latest"]
+              and sorted(p.name for p in (rr / "latest").iterdir()) == ["config_snapshot.json", "state"]
+              and not (td / "U01v3_TABLES.txt").exists() and (td / "keep_me.txt").exists())
     U.nest_reset()
     ids = np.arange(1000, 1060)
     U.nested_show("guard_a", "guard test parent", pd.DataFrame([{"g": "x", "n": 60}]), {(0, "n"): ids}, counts=["n"])

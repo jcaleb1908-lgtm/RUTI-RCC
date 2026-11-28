@@ -81,6 +81,42 @@ def run_dir(create=False):
     return cand[-1]
 
 
+def clean_outputs(keep_run=None, roots=None, home=None):
+    """Delete every earlier run output before a final run (Jonathan, 2026-11-28).
+    In each run root (default: the configured one plus ~/runs and ./runs): every run folder is deleted, except
+    keep_run, where only state/ (the F02/F03 participant-level parquet U01 reuses, never copied out) and
+    config_snapshot.json stay; its tables/, internal_unmasked/, sql/ and anything else are deleted. In the home folder
+    the copied-out U01 table files (U01v*TABLES*.txt) are deleted. Returns the deleted paths."""
+    import shutil
+    home = Path(home) if home else Path.home()
+    if roots is None:
+        roots = [Path(CFG["run_dir"]).parent if CFG.get("run_dir") else Path.cwd() / CFG["run_root"],
+                 home / "runs", Path.cwd() / "runs"]
+    keep = Path(keep_run).resolve() if keep_run else None
+    gone, seen = [], set()
+
+    def rm(x):
+        shutil.rmtree(x) if x.is_dir() else x.unlink()
+        gone.append(str(x))
+    for r in roots:
+        r = Path(r)
+        if not r.exists() or r.resolve() in seen:
+            continue
+        seen.add(r.resolve())
+        for d in sorted(r.iterdir()):
+            if not d.is_dir():
+                continue
+            if keep is not None and d.resolve() == keep:
+                for sub in sorted(d.iterdir()):
+                    if sub.name not in ("state", "config_snapshot.json"):
+                        rm(sub)
+            else:
+                rm(d)
+    for f in sorted(home.glob("U01v*TABLES*.txt")):
+        rm(f)
+    return gone
+
+
 def _run():
     if STATE["run"] is None:
         STATE["run"] = run_dir()
