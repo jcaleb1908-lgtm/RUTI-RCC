@@ -56,19 +56,25 @@ Data rules: participant-level data never leave the Workbench, and no AI tool run
 
 ### 2.1 Current Workbench steps: U01 v2 (UTI study, final run)
 
-1. Open a **new notebook** (or restart the kernel of the old one).
-2. Paste this whole block into **one cell** and run it. It updates the repo to the branch, runs U01 in the latest run folder (F02/F03 state reused) and copies the masked tables to your home folder:
+1. **Terminal** (JupyterLab → File → New → Terminal). Update the repo to the branch:
+
+```bash
+cd ~/repos/AOUV
+git fetch origin claude/project-thread-fwzpzs
+git checkout claude/project-thread-fwzpzs
+git reset --hard origin/claude/project-thread-fwzpzs
+git log --oneline -1
+```
+
+   The last line must show the newest commit of the branch (the one at the top of the branch on GitHub).
+
+2. **Notebook:** open a new notebook (or restart the kernel of the old one). Paste this whole block into **one cell** and run it:
 
 ```python
-import db_dtypes, subprocess, shutil
+import db_dtypes, shutil
 from pathlib import Path
 
-repo = Path.home() / "repos" / "AOUV"
-branch = "claude/project-thread-fwzpzs"
-print(subprocess.run(f"cd {repo} && git fetch origin {branch} && git checkout {branch} && git reset --hard origin/{branch}",
-                     shell=True, capture_output=True, text=True).stdout)
-
-src = (repo / "pipeline" / "RUN_IN_WORKBENCH.py").read_text()
+src = (Path.home() / "repos" / "AOUV" / "pipeline" / "RUN_IN_WORKBENCH.py").read_text()
 src = src.replace('REPO = Path.home() / "repos" / "RUTI-RCC"', 'REPO = Path.home() / "repos" / "AOUV"')
 src = src.replace('CDR = ""', 'CDR = "wb-silky-artichoke-2408.C2025Q4R6"', 1)
 src = src.replace('BUCKET = ""', 'BUCKET = "ruti_runs"', 1)
