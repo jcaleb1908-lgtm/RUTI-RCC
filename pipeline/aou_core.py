@@ -387,14 +387,17 @@ def _small(v):
     return bool(np.isfinite(x)) and 1 <= x <= hide_max()
 
 
-def suppress(df, counts=None, partitions=None, pct=None, group_cols=None, cross=False, deps=None, group_all=False):
+def suppress(df, counts=None, partitions=None, pct=None, group_cols=None, cross=False, deps=None, group_all=False,
+             force=None):
     """Copy of df with counts 1..HIDE_MAX -> '<=20' and complementary cells hidden.
     partitions: tuples (total, part1, part2, ...) on one row; if one part is hidden, or hidden parts add up to 1..20, or
       total minus visible parts is 1..20, the smallest other part is hidden too.
     group_cols: rows of a group partition a total (Table 1 levels); [] = whole table is one group. group_all=True hides
       the whole group column when any row is hidden (overlapping categories).
     cross: also apply the rule across the count columns of each row (cross-tabs).
-    pct / deps: {derived column: count column(s)} blanked when a source count is hidden."""
+    pct / deps: {derived column: count column(s)} blanked when a source count is hidden.
+    force: (row index, count column) cells hidden from the start, e.g. because another table shows a cell that differs
+      from them by 1..20 persons (cross-table subtraction); complementary cells are then hidden as usual."""
     out = df.copy()
     if counts is None:
         counts = [c for c in out.columns if re.search(COUNT_RX, str(c))]
@@ -403,6 +406,9 @@ def suppress(df, counts=None, partitions=None, pct=None, group_cols=None, cross=
     V = pd.DataFrame({c: pd.to_numeric(out[c], errors="coerce").astype(float) for c in counts}, index=out.index)
     for c in counts:
         H[c] = out[c].apply(_small)
+    for i, c in (force or ()):
+        if c in H.columns and i in H.index and pd.notna(V.at[i, c]) and V.at[i, c] > 0:
+            H.at[i, c] = True
     parts = [tuple(c for c in p if c in counts) for p in (partitions if partitions is not None else DEFAULT_PARTITIONS)]
     parts = [p for p in parts if len(p) >= 2]
 
@@ -571,7 +577,7 @@ def _fmt(df):
 
 
 def show(tid, title, df, counts=None, partitions=None, pct=None, group_cols=None, cross=False, deps=None,
-         group_all=False, note=None, max_rows=60):
+         group_all=False, note=None, max_rows=60, force=None):
     """Suppress, save (CSV + _index.csv registry + <cell>_tables.txt) and print one aggregate table.
     Estimates in a row with 1..20 exposed are blanked. A person_id column stops the cell."""
     full = f"{STATE['cell']}.{tid} {title}"
@@ -581,7 +587,7 @@ def show(tid, title, df, counts=None, partitions=None, pct=None, group_cols=None
         print("(no rows)"); print(foot); return None
     if any(re.search(r"person_id|research_id", str(c), re.I) for c in df.columns):
         raise RuntimeError("person-level identifier in an aggregate table: refused")
-    sv = suppress(df.reset_index(drop=True), counts, partitions, pct, group_cols, cross, deps, group_all)
+    sv = suppress(df.reset_index(drop=True), counts, partitions, pct, group_cols, cross, deps, group_all, force)
     if "n_exposed" in df.columns:
         few = df["n_exposed"].reset_index(drop=True).apply(_small)
         est = [c for c in sv.columns if re.search(EST_RX, str(c))]
