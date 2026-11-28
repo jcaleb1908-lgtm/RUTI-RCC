@@ -38,7 +38,7 @@ SPEC = dict(
     egfr_years=5,               # Q-D slope window after T0
     fq_warning_date="2016-05-12",   # FDA Drug Safety Communication on fluoroquinolones
     site_min_n=300,             # Q-A models: EHR sites with fewer people (or < 21 events / non-events) are pooled
-    version="UTI-ABX-2026.11.28-v3",
+    version="UTI-ABX-2026.11.28-v4",
 )
 MIN_EV = K.ANALYSIS["min_events_per_arm"]
 CUTOFF = pd.Timestamp(K.FOLLOWUP_CUTOFF)
@@ -287,36 +287,61 @@ def strata_rows(F, fn, strata=STRATA):
 # is hidden (with its complementary cells), because subtracting the two would give a count 1..20 (e.g. Salvadoran
 # first-line in all adults minus in uncomplicated cystitis). nest_reset() starts a new set for each run of U01.
 NEST = {}
+NEST_WARN = []
 
 
 def nest_reset():
     NEST.clear()
+    NEST_WARN.clear()
 
 
-def _nest_conflict(ids):
+def _nest_conflict(ids, pool=None):
+    pool = NEST if pool is None else pool
     s, hm = len(ids), C.hide_max()
     if s == 0:
         return False
     for s2 in range(max(1, s - hm), s + hm + 1):
         if s2 == s:
             continue
-        for other in NEST.get(s2, ()):
+        for other in pool.get(s2, ()):
             small, big = (ids, other) if s < s2 else (other, ids)
             if np.isin(small, big, assume_unique=True).all():
                 return True
     return False
 
 
+def _shown_before(ids):
+    return any(np.array_equal(ids, o) for o in NEST.get(len(ids), ()))
+
+
 def nested_show(tid, title, T, cells, **kw):
     """C.show with the cross-table guard. cells: {(row index, count column): person ids}."""
     T = T.reset_index(drop=True)
     cells = {k: np.unique(np.asarray(v)) for k, v in cells.items()}
-    force = [k for k, ids in cells.items() if _nest_conflict(ids)]
-    sv = C.show(tid, title, T, force=force, **kw)
+    # cells in row order: a cell conflicts with a cell shown in an earlier table or earlier in this table (nested
+    # cells inside one table, e.g. women and uncomplicated cystitis in Table 1). A cell whose exact persons are already
+    # shown is never forced (hiding it protects nothing) and is protected from complementary hiding.
+    force, protect, local = [], [], {}
+    for k, ids in cells.items():
+        if not len(ids):
+            continue
+        if _shown_before(ids):
+            protect.append(k)
+        elif _nest_conflict(ids) or _nest_conflict(ids, local):
+            force.append(k)
+        else:
+            local.setdefault(len(ids), []).append(ids)
+    sv = C.show(tid, title, T, force=force, protect=protect, **kw)
     if sv is not None:
         for (i, c), ids in cells.items():
-            if len(ids) and str(sv.at[i, c]) != "<=20":
+            if not len(ids):
+                continue
+            if str(sv.at[i, c]) != "<=20":
                 NEST.setdefault(len(ids), []).append(ids)
+            elif any(np.array_equal(ids, o) for o in NEST.get(len(ids), ())):
+                # hidden here but the same persons are shown in an earlier table: the complementary cells of this
+                # row could be recovered. Listed in U01.disclosure_check for review before the file is shared.
+                NEST_WARN.append(f"{tid}: row {i}, {c}")
     return sv
 
 
@@ -343,6 +368,53 @@ def crosstab(tid, title, F, col, cats, note=None, strata=STRATA):
     return nested_show(tid, title, T, cells, counts=["n"] + ncols, partitions=[tuple(["n"] + ncols)],
                        group_cols=["stratifier"], deps={"pct_" + nc[2:]: [nc, "n"] for nc in ncols}, note=note,
                        max_rows=120)
+
+
+GUIDE_MEMBERS = {"First-line": ["Nitrofurantoin", "Fosfomycin", "TMP-SMX"], "Fluoroquinolone": ["Fluoroquinolone"],
+                 "Beta-lactam": ["Penicillin", "Cephalosporin", "Carbapenem or aztreonam"],
+                 "Other or several": ["Other class", "Two or more classes"]}
+
+
+def crosstab_drug_and_group(tid_drug, title_drug, tid_group, title_group, F, note=None, strata=STRATA):
+    """Index antibiotic by drug AND by guideline group, suppressed together. Each group total is the sum of its
+    drugs, so masking the two tables separately let a hidden drug cell be recovered (U01 v3: group total minus the
+    shown drugs gave a fosfomycin count 1..20). One table holds n, every group total and every drug, with the
+    partitions n = sum of groups and group = sum of its drugs; the group table is a column slice of the same masked
+    result, so both tables hide the same cells."""
+    pid = F["person_id"].to_numpy()
+    cols, parts = [], [["n"]]
+    for g, mem in GUIDE_MEMBERS.items():
+        gc = f"n_{slug(g)}"
+        cols.append((gc, F["guideline_group"].eq(g).to_numpy()))
+        parts[0].append(gc)
+        if len(mem) > 1:
+            mc = [f"n_{slug(m)}" for m in mem]
+            cols += [(c, F["index_abx"].eq(m).to_numpy()) for c, m in zip(mc, mem)]
+            parts.append([gc] + mc)
+    names = [c for c, _ in cols]
+    cells, rows = {}, []
+    for sname, var in strata:
+        levs = [("All", np.ones(len(F), bool))] if var is None else \
+            [(lev, F[var].astype(str).eq(lev).to_numpy()) for lev in order_levels(F, var)]
+        for lev, m in levs:
+            i = len(rows)
+            r = {"stratifier": sname, "level": lev, "n": int(m.sum())}
+            cells[(i, "n")] = pid[m]
+            for c, mc in cols:
+                r[c] = int((m & mc).sum())
+                cells[(i, c)] = pid[m & mc]
+            for c in names:
+                r["pct_" + c[2:]] = 100.0 * r[c] / r["n"] if r["n"] else np.nan
+            rows.append(r)
+    T = pd.DataFrame(rows)
+    sv = nested_show(tid_drug, title_drug, T, cells, counts=["n"] + names, partitions=[tuple(p) for p in parts],
+                     group_cols=["stratifier"], deps={"pct_" + c[2:]: [c, "n"] for c in names}, note=note,
+                     max_rows=120)
+    if sv is not None:
+        gcols = parts[0][1:]
+        keep = ["stratifier", "level", "n"] + gcols + ["pct_" + c[2:] for c in gcols]
+        C.show(tid_group, title_group, sv[keep], counts=[], note=note, max_rows=120)
+    return sv
 
 
 def binary_table(tid, title, F, flag, note=None, strata=STRATA, label="yes"):

@@ -650,6 +650,26 @@ def test_uti_end_to_end():
             if ((x - y).between(1, 20)).any():
                 sub.append(f"{a}-{b}:{c}")
     check("disclosure: no nested U01 table differs from its parent by 1-20 in a shown cell", not sub, ", ".join(sub))
+    # group total minus its shown drugs must never give a count 1-20 (U01 v3: fosfomycin recoverable)
+    rec = []
+    for t in ("abx_all", "abx_uncomp"):
+        A_ = pd.read_csv(run / "tables" / f"U01_{t}.csv", dtype=str)
+        for g, mem in U.GUIDE_MEMBERS.items():
+            if len(mem) < 2:
+                continue
+            tot = pd.to_numeric(A_[f"n_{U.slug(g)}"], errors="coerce")
+            P_ = A_[[f"n_{U.slug(m)}" for m in mem]].apply(pd.to_numeric, errors="coerce")
+            rem = tot - P_.fillna(0).sum(axis=1)
+            one_hidden = P_.isna().sum(axis=1).eq(1) & tot.notna()
+            if (one_hidden & rem.between(1, 20)).any():
+                rec.append(f"{t}:{g}")
+    check("disclosure: no hidden drug cell is recoverable from its guideline-group total", not rec, ", ".join(rec))
+    ga = pd.read_csv(run / "tables" / "U01_guide_all.csv", dtype=str)
+    aa = pd.read_csv(run / "tables" / "U01_abx_all.csv", dtype=str)
+    check("U01: guide_all is the masked group slice of abx_all", ga["n_first_line"].tolist() == aa["n_first_line"].tolist())
+    dc = pd.read_csv(run / "tables" / "U01_disclosure_check.csv", dtype=str)
+    check("disclosure: the end-of-run cross-table check finds nothing", dc["result"].eq("none found").all(),
+          str(dc["cells"].tolist()))
     rp = pd.read_csv(run / "tables" / "U01_recur_predictors.csv")
     check("U01: recurrence predictors estimated (v2 had every term 'not estimable')", rp["HR"].notna().sum() > 3)
     ch = pd.read_csv(run / "tables" / "U01_cer_hr.csv")
@@ -660,6 +680,20 @@ def test_uti_end_to_end():
     um = run / "internal_unmasked" / "ALL_TABLES_UNMASKED_WORKBENCH_ONLY.txt"
     check("U01: unmasked review copy is written outside tables/ (Workbench only)", um.exists()
           and not list((run / "tables").glob("*UNMASKED*")))
+    with tempfile.TemporaryDirectory() as td:
+        td = Path(td); rr = td / "runs"
+        for name in ("old1", "old2", "latest"):
+            for sub in ("state", "tables", "internal_unmasked", "sql"):
+                (rr / name / sub).mkdir(parents=True)
+                (rr / name / sub / "x.txt").write_text("x")
+        (rr / "latest" / "config_snapshot.json").write_text("{}")
+        (rr / "LATEST.txt").write_text("latest")
+        (td / "U01v3_TABLES.txt").write_text("x"); (td / "keep_me.txt").write_text("x")
+        C.clean_outputs(keep_run=rr / "latest", roots=[rr], home=td)
+        check("clean_outputs: old run folders deleted, latest keeps only state/ and config_snapshot.json",
+              sorted(p.name for p in rr.iterdir()) == ["LATEST.txt", "latest"]
+              and sorted(p.name for p in (rr / "latest").iterdir()) == ["config_snapshot.json", "state"]
+              and not (td / "U01v3_TABLES.txt").exists() and (td / "keep_me.txt").exists())
     U.nest_reset()
     ids = np.arange(1000, 1060)
     U.nested_show("guard_a", "guard test parent", pd.DataFrame([{"g": "x", "n": 60}]), {(0, "n"): ids}, counts=["n"])

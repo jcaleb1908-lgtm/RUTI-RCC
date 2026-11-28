@@ -81,6 +81,42 @@ def run_dir(create=False):
     return cand[-1]
 
 
+def clean_outputs(keep_run=None, roots=None, home=None):
+    """Delete every earlier run output before a final run (Jonathan, 2026-11-28).
+    In each run root (default: the configured one plus ~/runs and ./runs): every run folder is deleted, except
+    keep_run, where only state/ (the F02/F03 participant-level parquet U01 reuses, never copied out) and
+    config_snapshot.json stay; its tables/, internal_unmasked/, sql/ and anything else are deleted. In the home folder
+    the copied-out U01 table files (U01v*TABLES*.txt) are deleted. Returns the deleted paths."""
+    import shutil
+    home = Path(home) if home else Path.home()
+    if roots is None:
+        roots = [Path(CFG["run_dir"]).parent if CFG.get("run_dir") else Path.cwd() / CFG["run_root"],
+                 home / "runs", Path.cwd() / "runs"]
+    keep = Path(keep_run).resolve() if keep_run else None
+    gone, seen = [], set()
+
+    def rm(x):
+        shutil.rmtree(x) if x.is_dir() else x.unlink()
+        gone.append(str(x))
+    for r in roots:
+        r = Path(r)
+        if not r.exists() or r.resolve() in seen:
+            continue
+        seen.add(r.resolve())
+        for d in sorted(r.iterdir()):
+            if not d.is_dir():
+                continue
+            if keep is not None and d.resolve() == keep:
+                for sub in sorted(d.iterdir()):
+                    if sub.name not in ("state", "config_snapshot.json"):
+                        rm(sub)
+            else:
+                rm(d)
+    for f in sorted(home.glob("U01v*TABLES*.txt")):
+        rm(f)
+    return gone
+
+
 def _run():
     if STATE["run"] is None:
         STATE["run"] = run_dir()
@@ -388,7 +424,7 @@ def _small(v):
 
 
 def suppress(df, counts=None, partitions=None, pct=None, group_cols=None, cross=False, deps=None, group_all=False,
-             force=None):
+             force=None, protect=None):
     """Copy of df with counts 1..HIDE_MAX -> '<=20' and complementary cells hidden.
     partitions: tuples (total, part1, part2, ...) on one row; if one part is hidden, or hidden parts add up to 1..20, or
       total minus visible parts is 1..20, the smallest other part is hidden too.
@@ -397,7 +433,9 @@ def suppress(df, counts=None, partitions=None, pct=None, group_cols=None, cross=
     cross: also apply the rule across the count columns of each row (cross-tabs).
     pct / deps: {derived column: count column(s)} blanked when a source count is hidden.
     force: (row index, count column) cells hidden from the start, e.g. because another table shows a cell that differs
-      from them by 1..20 persons (cross-table subtraction); complementary cells are then hidden as usual."""
+      from them by 1..20 persons (cross-table subtraction); complementary cells are then hidden as usual.
+    protect: (row index, count column) cells already shown elsewhere (the same persons in an earlier table). Hiding
+      one of them as a complementary cell would protect nothing, so complementary hiding picks other cells first."""
     out = df.copy()
     if counts is None:
         counts = [c for c in out.columns if re.search(COUNT_RX, str(c))]
@@ -412,8 +450,12 @@ def suppress(df, counts=None, partitions=None, pct=None, group_cols=None, cross=
     parts = [tuple(c for c in p if c in counts) for p in (partitions if partitions is not None else DEFAULT_PARTITIONS)]
     parts = [p for p in parts if len(p) >= 2]
 
+    prot = set(protect or ())
+
     def hide_smallest(i, cols):
         cand = [c for c in cols if not H.at[i, c] and pd.notna(V.at[i, c]) and V.at[i, c] > 0]
+        free = [c for c in cand if (i, c) not in prot]
+        cand = free or cand
         if cand:
             H.at[i, min(cand, key=lambda c: V.at[i, c])] = True
 
@@ -452,6 +494,8 @@ def suppress(df, counts=None, partitions=None, pct=None, group_cols=None, cross=
                         H.loc[idx, c] = H.loc[idx, c] | V.loc[idx, c].gt(0)
                     elif len(idx) >= 2 and (k == 1 or (k >= 2 and hidden_sum_small(H.loc[idx, c], V.loc[idx, c]))):
                         cand = V.loc[idx, c][~H.loc[idx, c] & V.loc[idx, c].gt(0)]
+                        free = cand[[(j, c) not in prot for j in cand.index]]
+                        cand = free if len(free) else cand
                         if len(cand):
                             H.at[cand.idxmin(), c] = True
         if int(H.values.sum()) == before:
@@ -577,7 +621,7 @@ def _fmt(df):
 
 
 def show(tid, title, df, counts=None, partitions=None, pct=None, group_cols=None, cross=False, deps=None,
-         group_all=False, note=None, max_rows=60, force=None):
+         group_all=False, note=None, max_rows=60, force=None, protect=None):
     """Suppress, save (CSV + _index.csv registry + <cell>_tables.txt) and print one aggregate table.
     Estimates in a row with 1..20 exposed are blanked. A person_id column stops the cell."""
     full = f"{STATE['cell']}.{tid} {title}"
@@ -590,7 +634,8 @@ def show(tid, title, df, counts=None, partitions=None, pct=None, group_cols=None
         print("(no rows)"); print(foot); return None
     if any(re.search(r"person_id|research_id", str(c), re.I) for c in df.columns):
         raise RuntimeError("person-level identifier in an aggregate table: refused")
-    sv = suppress(df.reset_index(drop=True), counts, partitions, pct, group_cols, cross, deps, group_all, force)
+    sv = suppress(df.reset_index(drop=True), counts, partitions, pct, group_cols, cross, deps, group_all, force,
+                  protect)
     if "n_exposed" in df.columns:
         few = df["n_exposed"].reset_index(drop=True).apply(_small)
         est = [c for c in sv.columns if re.search(EST_RX, str(c))]

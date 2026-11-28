@@ -18,6 +18,9 @@ BUCKET = ""                                         # <- workspace bucket resour
 # STAGE "uti" (2026-11-28 redesign, kidney cancer dropped): U01 in the LATEST run folder, reusing its F00-F03 state.
 # STAGE "uti_full": F00-F03 then U01 in a NEW run folder (use it if the old run folder is gone).
 STAGE = "uti"
+# CLEAN_OUTPUTS: before this run, delete every earlier run output (all other run folders; in the reused latest run
+# folder everything except state/ and config_snapshot.json; ~/U01v*TABLES*.txt). Cannot be undone.
+CLEAN_OUTPUTS = True
 CELLS = {"blind": ["F00_setup", "F01_inventory", "F02_extract", "F03_phenotypes", "F04_cohorts"],
          "models": ["F05_main", "F06_timevarying", "F07_missing", "F08_modification", "F09_sensitivity", "F10_results"],
          # "final" (DEV1, blind freeze waived): F04 then F05-F10 in the latest run folder, F00-F03 reused
@@ -53,6 +56,11 @@ if RUN_CONTROL["run_only"]:
 if not RUN_CONTROL["new_run"]:
     C.STATE["run"] = C.run_dir()
     print("continuing run folder", C.STATE["run"])
+if CLEAN_OUTPUTS:
+    _gone = C.clean_outputs(keep_run=None if RUN_CONTROL["new_run"] else C.STATE["run"])
+    print(f"CLEAN_OUTPUTS: deleted {len(_gone)} earlier output item(s)")
+    for _g in _gone:
+        print("  deleted", _g)
 for cell in todo:
     print(f"\n==================== {cell} | code {CODE_HASH} ====================")
     C.CFG["footnote_extra"] = f"code {CODE_HASH}"

@@ -37,13 +37,16 @@ EXPLAIN = {
               "group before any adjustment, and which variables the models must account for.",
     "timing": "Descriptive. Index years, follow-up time, and the share of index UTIs before All of Us enrollment "
               "(left truncation, limitation L4).",
-    "abx_all": "Descriptive row percentages, no adjustment. Index antibiotic by drug, overall and within each "
-               "stratifier, to show raw prescribing differences.",
+    "abx_all": "Descriptive row percentages, no adjustment. Index antibiotic by guideline group and by drug within "
+               "each group, overall and within each stratifier, to show raw prescribing differences. Masked together "
+               "with guide_all, so the two tables hide the same cells.",
     "guide_all": "Descriptive row percentages, no adjustment. Index antibiotic by IDSA/ESCMID 2011 guideline group "
-                 "(first-line = nitrofurantoin, TMP-SMX, fosfomycin) in all treated adults.",
+                 "(first-line = nitrofurantoin, TMP-SMX, fosfomycin) in all treated adults. The group columns of "
+                 "abx_all.",
     "guide_uncomp": "Descriptive. Guideline concordance where the guideline applies directly: uncomplicated cystitis "
                     "in women 18-64 (IDSA/ESCMID 2011). This is the main outcome of the paper.",
-    "abx_uncomp": "Descriptive. The same population as guide_uncomp, by single drug.",
+    "abx_uncomp": "Descriptive. The same population as guide_uncomp, by guideline group and by drug, masked together "
+                  "with guide_uncomp.",
     "guide_uncomp65": "Descriptive. Women 65+ with otherwise uncomplicated cystitis, where Beers 2023 adds kidney-"
                       "function cautions; shown apart because the guideline fits them less well.",
     "guide_men": "Descriptive. Men: every male UTI counts as complicated in the guideline, so first-line rates are "
@@ -212,19 +215,17 @@ C.part("1 incident UTI cohort", p_cohort)
 def p_who():
     """Q-A: who gets which antibiotic and a urine culture, overall and by every stratifier; guideline comparison."""
     F = ST["F"]
-    U.crosstab("abx_all", "Index antibiotic for an incident UTI, all treated adults (row %)", F, "index_abx",
-               U.INDEX_CATS[:-1])
-    U.crosstab("guide_all", "Index antibiotic by guideline group, all treated adults (row %)", F, "guideline_group",
-               U.GUIDE_CATS[:-1],
-               note="First-line = nitrofurantoin, fosfomycin or TMP-SMX (IDSA/ESCMID 2010).")
+    note_fl = "First-line = nitrofurantoin, fosfomycin or TMP-SMX (IDSA/ESCMID 2011)."
+    U.crosstab_drug_and_group("abx_all", "Index antibiotic for an incident UTI, all treated adults (row %)",
+                              "guide_all", "Index antibiotic by guideline group, all treated adults (row %)", F,
+                              note=note_fl)
     T = F.loc[F["treated"]]
     unc = T.loc[T["uncomplicated_cystitis"]]
-    U.crosstab("guide_uncomp", "Guideline concordance: uncomplicated cystitis, women 18-64, treated (row %)", unc,
-               "guideline_group", U.GUIDE_CATS[:-1],
-               note="Uncomplicated = lower UTI, outpatient or ED, no pregnancy UTI code, catheter, neurogenic bladder, "
-                    "congenital anomaly, kidney transplant, stones or immunosuppression. Concordant = First-line.")
-    U.crosstab("abx_uncomp", "Index antibiotic: uncomplicated cystitis, women 18-64, treated (row %)", unc, "index_abx",
-               U.INDEX_CATS[:-1])
+    U.crosstab_drug_and_group(
+        "abx_uncomp", "Index antibiotic: uncomplicated cystitis, women 18-64, treated (row %)",
+        "guide_uncomp", "Guideline concordance: uncomplicated cystitis, women 18-64, treated (row %)", unc,
+        note="Uncomplicated = lower UTI, outpatient or ED, no pregnancy UTI code, catheter, neurogenic bladder, "
+             "congenital anomaly, kidney transplant, stones or immunosuppression. Concordant = First-line. " + note_fl)
     U.crosstab("guide_uncomp65", "Index antibiotic group: otherwise uncomplicated cystitis, women 65+, treated (row %)",
                T.loc[T["uncomplicated_women_65plus"]], "guideline_group", U.GUIDE_CATS[:-1])
     U.crosstab("guide_men", "Index antibiotic group: men, treated (row %)", T.loc[T["sex"].eq("Male")], "guideline_group",
@@ -622,5 +623,16 @@ def p_kidney():
     C.show("kid_slope", "Q-D eGFR slope over 5 years after the landmark (ml/min/1.73 m2 per year)", pd.DataFrame(sl),
            counts=["n_with_slope"], partitions=[], group_cols=[], note=note or "difference not shown (< 21 per group)")
 C.part("7 Q-D kidney function", p_kidney)
+def p_disclosure():
+    """Cross-table check: cells hidden in one table whose exact persons are shown in an earlier table."""
+    w = list(U.NEST_WARN)
+    C.show("disclosure_check", "Cross-table disclosure check (cells hidden here but shown in an earlier table)",
+           pd.DataFrame([{"result": "none found" if not w else f"{len(w)} cell(s) to review",
+                          "cells": "; ".join(w[:40])}]), counts=[])
+EXPLAIN["disclosure_check"] = ("Automatic check. Each shown count is compared with every count shown earlier in this "
+                               "run; a cell hidden here but shown elsewhere is listed so it can be reviewed before "
+                               "the file is shared.")
+C.part("8 disclosure check", p_disclosure)
+
 C.end()
 ##### END U01 #####
