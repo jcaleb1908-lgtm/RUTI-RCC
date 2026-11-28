@@ -8,8 +8,8 @@
 |---|---|
 | UTI episode | As RUTI-RCC P§5: 31-day fixed window; qualifying = UTI code + urinary-active antibiotic within ±3 d, or + urine culture within ±7 d |
 | Index UTI (E1) | First qualifying episode per person with no coded UTI episode in the 365 d before it, dated 2008-01-01 to 2023-12-31 |
-| Eligibility | Age ≥ 18 at E1; first EHR activity ≥ 365 d before E1, ≥ 1 EHR visit and EHR condition + drug data in that year; no ESRD, dialysis or kidney transplant before E1; sex recorded as female or male (v2) |
-| Index antibiotic | Antibiotic course(s) started within ±3 d of E1. One class: nitrofurantoin, fosfomycin, TMP-SMX, fluoroquinolone, penicillin, cephalosporin, carbapenem/aztreonam, other class. Two or more classes, or none (culture-confirmed only), are their own groups |
+| Eligibility | Age ≥ 18 at E1; first EHR activity ≥ 365 d before E1, ≥ 1 EHR visit and EHR condition + drug data in that year; no ESRD, dialysis or kidney transplant before E1; sex recorded as female or male (v2); an antibiotic course started within ±3 d of E1 (v2: index UTIs confirmed by a culture alone, with no antibiotic, are left out) |
+| Index antibiotic | Antibiotic course(s) started within ±3 d of E1. One class: nitrofurantoin, fosfomycin, TMP-SMX, fluoroquinolone, penicillin, cephalosporin, carbapenem/aztreonam, other class. Two or more classes are their own group (v2: no untreated group; they are excluded) |
 | Guideline groups | First-line = nitrofurantoin, fosfomycin, TMP-SMX (IDSA/ESCMID 2010, Gupta et al., Clin Infect Dis 2011;52:e103, doi:10.1093/cid/ciq257, PMID 21292654); fluoroquinolone (alternative; FDA Drug Safety Communication 2016-05-12); beta-lactam (when others cannot be used); other or several; none |
 | Uncomplicated cystitis | Women 18–64, lower-tract episode, outpatient or ED, no UTI-in-pregnancy code within 30 d, no catheter, neurogenic bladder, congenital urologic anomaly, kidney transplant status, stones or immunosuppression before E1. Women ≥ 65 otherwise uncomplicated are shown separately |
 | Urine culture | Culture procedure or culture lab within ±7 d of a code in the index episode |
@@ -52,3 +52,14 @@ The first run (code `ef5eafb80530`) was read in the cloud project and not commit
 | Q-C: rows without prophylaxis periods that start within 7 d of a UTI code | repeated treatment can look like prophylaxis |
 | Q-D: weights include the number of eGFR tests in the 2 years before the landmark; `kid_hr_tested` repeats the HRs in people with ≥ 4 tests | detection bias from more testing after recurrent UTI |
 | An IPTW Cox HR whose fit diverged is blanked, not shown with a note | |
+
+### v2, second set (Jonathan's answers, 2026-11-28)
+
+| Change | Why |
+|---|---|
+| **Cohort exclusions, in order:** qualifying UTI with no UTI in the prior 365 d → index 2008–2023 → age ≥ 18 → observed in the year before → no ESRD/dialysis/transplant → **sex recorded as female or male** → **an antibiotic course within ±3 d of the index UTI** | each step is a row of `U01.flow`; the untreated (culture-only) index UTIs are out because the study is about antibiotic treatment |
+| Q-A: adjusted prevalence ratios and adjusted percentages (`U01.pr_*`), modified Poisson with SE clustered by EHR site, alongside the ORs | first-line treatment is common (about half), so ORs overstate the size of a gap; PRs and adjusted percentages read directly |
+| Doubly robust rows (IPTW + every PS covariate in the outcome model) in `cer_hr`, `proph_hr`, `kid_hr` | weights may leave some imbalance (see the balance tables); the outcome model adjusts what is left |
+| Controls. Q-A: FDA communication = positive control; `its_placebo` = placebo date 2012-05-12 (negative). Q-B `cer_controls`: C. difficile and tendon injury within 90 d (positive), cataract within 12 months (negative). Q-C: cataract (negative), C. difficile (positive) in `proph_hr`. Q-D `kid_controls`: cataract after the landmark (negative outcome), diabetes → eGFR < 60 or CKD (positive exposure) | a positive control shows the design can find a known effect; a negative control shows bias where no effect is expected |
+| Control codes: C. difficile ICD-10 A04.7x, ICD-9 008.45; tendon rupture or tendinitis ICD-10 M66.2–M66.9, M76.6x, ICD-9 727.6x, 726.71; every code must also pass a name check, and U01 prints each resolved name for review. Cataract = the existing NCO set | |
+| `kid_other_labs`: share of the Q-D cohort with a cystatin C or urine albumin/creatinine test (LOINC by name) | creatinine eGFR (CKD-EPI 2021) stays the main measure; these tell whether a cystatin C eGFR or an albuminuria outcome is possible |

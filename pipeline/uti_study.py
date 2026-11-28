@@ -68,6 +68,24 @@ PS_COVS = ["age_t0", "sex", "t0_year", "setting", "ep_type", "race_group", "inco
            "pcn_allergy", "resistant_org", "prior_uti_episodes", "prior_abx_courses", "visits_prior_year",
            "culture_done", "complicated"]
 SES_VARS = ["sex", "age_group", "race_group", "income", "education", "insurance"]
+# control outcomes extracted in U01 (ICD source codes, name-checked; the run prints every resolved name for review)
+CONTROL_CODES = {
+    "CDIFF": dict(rx_code=r"^(A04\.7[0-9]?|008\.45)$", rx_name=r"difficile"),
+    "TENDON": dict(rx_code=r"^(M66\.[2-9].*|M76\.6.*|727\.6.*|726\.71)$", rx_name=r"tendon|achilles|tendinitis"),
+}
+OTHER_KIDNEY_LABS = {"cystatin_c": r"cystatin c", "urine_albumin_creatinine": r"albumin/creatinine.*urine|microalbumin/creatinine"}
+EVENTS_BY_IDS_SQL = """SELECT person_id, condition_start_date AS date, condition_source_concept_id AS concept_id
+FROM `{CDR}.condition_occurrence`
+WHERE condition_source_concept_id IN UNNEST(@ids) AND person_id IN UNNEST(@pids)
+UNION ALL
+SELECT person_id, observation_date AS date, observation_source_concept_id AS concept_id
+FROM `{CDR}.observation`
+WHERE observation_source_concept_id IN UNNEST(@ids) AND person_id IN UNNEST(@pids)"""
+LOINC_BY_NAME_SQL = """SELECT concept_id, concept_code, concept_name FROM `{CDR}.concept`
+WHERE vocabulary_id = 'LOINC' AND REGEXP_CONTAINS(LOWER(concept_name), @rx)"""
+MEAS_BY_IDS_SQL = """SELECT person_id, measurement_date AS date, measurement_concept_id AS concept_id, value_as_number
+FROM `{CDR}.measurement`
+WHERE measurement_concept_id IN UNNEST(@ids) AND person_id IN UNNEST(@pids)"""
 
 
 def slug(s):
@@ -195,6 +213,9 @@ def build_base(D, S=None):
     # sex must be recorded: the stratifier has two levels, so no complementary cell can be recovered from a tiny group
     F = F.loc[F["sex"].isin(["Female", "Male"])].reset_index(drop=True)
     flow.append(("sex recorded as female or male", len(F)))
+    # the study is about antibiotic treatment: index UTIs confirmed by a culture alone, with no antibiotic, are left out
+    F = F.loc[F["treated"]].reset_index(drop=True)
+    flow.append((f"an antibiotic course started within +/-{SPEC['abx_window_days']} d of the index UTI (treated)", len(F)))
     F["culture_done"] = F["confirmed_culture"].astype(bool)
     F["race_group"] = _race_group(F)
     F["hisp_origin"] = _hisp_origin(D, F)
@@ -334,17 +355,77 @@ def or_rows(F, y, covs_extra=(), title_vars=SES_VARS):
     return out
 
 
+def pr_rows(F, y, covs_extra=(), title_vars=SES_VARS):
+    """Same model as or_rows on the risk scale: modified Poisson (log link) with SE clustered by EHR site, giving
+    adjusted prevalence ratios, and adjusted percentages by level (marginal standardization: everyone set to that
+    level, other covariates as observed). For outcomes as common as first-line treatment, PRs and adjusted
+    percentages read more directly than ORs."""
+    import statsmodels.api as sm
+    d = F.copy()
+    d["_y"] = d[y].astype(int)
+    if "site" in covs_extra:
+        d["site_grp"] = site_group(d, "_y")
+        covs_extra = [c if c != "site" else "site_grp" for c in covs_extra]
+    covs = [v for v in title_vars if d[v].nunique() > 1] + ["t0_year"] + [c for c in covs_extra if d[c].nunique() > 1]
+    refs = {v: REFS[v] for v in covs if v in REFS and REFS[v] in set(d[v].astype(str))}
+    for v in covs:
+        if v in REFS:
+            d[v] = d[v].astype(str)
+    d["t0_year"] = pd.to_numeric(d["t0_year"], errors="coerce") - 2016     # centred, so the intercept stays small
+    X, _ = C.design(d, covs, cat_ref=refs)
+    X, _ = A.drop_constant(X)
+    X, _ = A.drop_collinear(X)
+    ok = X.notna().all(axis=1)
+    Xc = sm.add_constant(X.loc[ok].astype(float), has_constant="add")
+    yy = d.loc[ok, "_y"].astype(float)
+    grp = pd.factorize(d.loc[ok, "site"].astype(str))[0]
+    try:
+        r = sm.GLM(yy, Xc, family=sm.families.Poisson()).fit(cov_type="cluster", cov_kwds={"groups": grp})
+        b, se = r.params, r.bse
+        good = np.isfinite(b).all() and np.isfinite(se).all() and np.abs(b.drop("const")).max() <= C.DIVERGENT_LOG
+    except Exception as ex:
+        print("modified Poisson failed:", type(ex).__name__, ex)
+        good = False
+    rows = []
+    for v in [x for x in title_vars if x in covs]:
+        dums = [c for c in Xc.columns if c.startswith(f"{v}[")]
+        for lev in order_levels(d, v):
+            s_ = d.loc[ok & d[v].eq(lev)]
+            ev, ne = int(s_["_y"].sum()), int((1 - s_["_y"]).sum())
+            row = {"variable": v, "level": lev}
+            if ev < MIN_EV or ne < MIN_EV or not good:
+                row["note"] = "not shown (< 21 events or non-events)" if good else "not estimable"
+                rows.append(row)
+                continue
+            Xs = Xc.copy()
+            Xs[dums] = 0.0
+            if f"{v}[{lev}]" in Xs.columns:
+                Xs[f"{v}[{lev}]"] = 1.0
+            row["adj_pct"] = 100 * float(np.clip(np.exp(Xs.values @ b.values), 0, 1).mean())
+            if lev == refs.get(v):
+                row.update(PR=1.0, note="reference")
+            elif f"{v}[{lev}]" in b.index:
+                bb, ss = b[f"{v}[{lev}]"], se[f"{v}[{lev}]"]
+                row.update(PR=float(np.exp(bb)), PR_lo=float(np.exp(bb - 1.96 * ss)), PR_hi=float(np.exp(bb + 1.96 * ss)),
+                           p=float(2 * (1 - _ncdf(abs(bb / ss)))), note="")
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
 # =============================================================================
 # Q-A trends and interrupted time series
 # =============================================================================
-def its(F, label_rows):
+def its(F, label_rows, cut=None, end=None):
     """Segmented logistic regression of fluoroquinolone (vs any other antibiotic) on time, with a level and slope
-    change at the FDA safety communication. Rows: (label, mask)."""
+    change at the FDA safety communication (or at `cut`, using index UTIs before `end`: the placebo-date negative
+    control). Rows: (label, mask)."""
     import statsmodels.api as sm
-    cut = pd.Timestamp(SPEC["fq_warning_date"])
+    cut = pd.Timestamp(cut or SPEC["fq_warning_date"])
     rows = []
     for lab, msk in label_rows:
         d = F.loc[msk & F["treated"]]
+        if end is not None:
+            d = d.loc[d["T0"] < pd.Timestamp(end)]
         y = d["guideline_group"].eq("Fluoroquinolone").astype(float)
         t = (d["T0"] - cut).dt.days / 365.25
         post = (d["T0"] >= cut).astype(float)
@@ -407,8 +488,10 @@ def build_cer(D, F):
     return G, flow
 
 
-def iptw_cox(G, time, event, covs, levels=ARMS, labels=None):
-    """IPTW (stabilized, truncated) Cox with site strata, robust SE. Returns rows per comparator vs levels[0]."""
+def iptw_cox(G, time, event, covs, levels=ARMS, labels=None, dr=False):
+    """IPTW (stabilized, truncated) Cox with site strata, robust SE. Returns rows per comparator vs levels[0].
+    dr=True: doubly robust version, the weighted Cox also adjusted for every propensity-score covariate, so any
+    imbalance the weights leave is adjusted in the outcome model too."""
     ARM_LABEL = labels or globals()["ARM_LABEL"]
     lv = [x for x in levels if (G["arm"] == x).any()]
     evs = {a: int(G.loc[G["arm"].eq(a), event].sum()) for a in lv}
@@ -419,13 +502,30 @@ def iptw_cox(G, time, event, covs, levels=ARMS, labels=None):
     cv = [c for c in covs if c in G and G[c].astype(str).nunique() > 1]
     sw, info = O.person_weights(G, "arm", lv, cv)
     X = O.expo_matrix(G, "arm", lv)
-    fit = O.cox_fit(G, [X], w=sw.values, strata=K.ANALYSIS["site_stratum"], time=time, event=event)
+    parts = [X]
+    if dr:
+        Xc = info["X"].copy()
+        Xc.index = G.index
+        Xc, _ = A.drop_constant(Xc)
+        Xc, _ = A.drop_collinear(pd.concat([X, Xc], axis=1))
+        parts = [Xc]
+    fit = O.cox_fit(G, parts, w=sw.values, strata=K.ANALYSIS["site_stratum"], time=time, event=event)
+    for _ in range(2):           # doubly robust: a diverged nuisance column (sparse covariate level) is dropped, refit
+        bad = [n for n in (fit.get("divergent") or []) if not n.startswith("arm[")]
+        if not dr or not bad or len(bad) != len(fit.get("divergent") or []):
+            break
+        parts = [parts[0].drop(columns=bad)]
+        fit = O.cox_fit(G, parts, w=sw.values, strata=K.ANALYSIS["site_stratum"], time=time, event=event)
+    names = list(pd.concat(parts, axis=1).columns)
     for a in levels[1:]:
         lab = f"{ARM_LABEL[a]} vs {ARM_LABEL[levels[0]]}"
         if a not in lv or evs[a] < MIN_EV:
             rows.append({"comparison": lab, "note": f"not shown (< {MIN_EV} events in an arm)"})
             continue
-        j = list(X.columns).index(f"arm[{a}]")
+        if f"arm[{a}]" not in names:
+            rows.append({"comparison": lab, "note": "not estimable"})
+            continue
+        j = names.index(f"arm[{a}]")
         b, se = fit["beta"][j], fit["se"][j]
         if fit.get("divergent") or not (np.isfinite(b) and np.isfinite(se)):
             rows.append({"comparison": lab, "note": "not estimable"})
@@ -507,6 +607,68 @@ def weighted_cif(G, time, event, death, covs, at=(SPEC["recur_days"] - 1) / 365.
             row["note"] = f"not shown (< {MIN_EV} events or at risk)"
         rows.append(row)
     return rows
+
+
+# =============================================================================
+# CONTROL OUTCOMES AND OTHER KIDNEY LABS (extracted in U01)
+# =============================================================================
+def extract_controls(pids):
+    """Control-outcome events (C. difficile, tendon rupture or tendinitis) for these persons, by ICD source code with a
+    name check. Returns ({set: events DataFrame(person_id, date)}, resolved-concept table for the review print)."""
+    rx = "|".join(f"({v['rx_code']})" for v in CONTROL_CODES.values())
+    con = C.q(R.CONCEPT_BY_CODE_SQL, [C.A("vocabs", "STRING", ["ICD10CM", "ICD9CM"]), C.S("rx", "STRING", rx)],
+              "control codes")
+    out, keep = {}, []
+    for k, v in CONTROL_CODES.items():
+        c = con.loc[con["concept_code"].astype(str).str.match(v["rx_code"])]
+        ok = c["concept_name"].astype(str).str.lower().str.contains(v["rx_name"])
+        print(f"{k}: {int(ok.sum())} codes kept, {int((~ok).sum())} dropped by the name check")
+        for _, r in c.iterrows():
+            print(f"   {'keep' if r['concept_name'] and re.search(v['rx_name'], str(r['concept_name']).lower()) else 'DROP'} "
+                  f"{r['vocabulary_id']} {r['concept_code']} {r['concept_name']}")
+        keep.append(c.loc[ok].assign(set_key=k))
+    K_ = pd.concat(keep) if keep else pd.DataFrame(columns=["concept_id", "set_key"])
+    ev = pd.DataFrame(columns=["person_id", "date", "concept_id"])
+    if len(K_) and len(pids):
+        ev = C.q(EVENTS_BY_IDS_SQL, [C.A("ids", "INT64", K_["concept_id"].astype(int).unique().tolist()),
+                                     C.A("pids", "INT64", [int(x) for x in pids])], "control events",
+                 max_gib=K.RUN["max_gib"])
+    ev["date"] = pd.to_datetime(ev["date"])
+    ev = ev.merge(K_[["concept_id", "set_key"]], on="concept_id")
+    for k in CONTROL_CODES:
+        out[k] = ev.loc[ev["set_key"].eq(k), ["person_id", "date"]]
+    return out, K_
+
+
+def extract_kidney_labs(pids):
+    """Cystatin C and urine albumin/creatinine measurements (LOINC, by name) for these persons: availability check."""
+    out = {}
+    for k, rx in OTHER_KIDNEY_LABS.items():
+        con = C.q(LOINC_BY_NAME_SQL, [C.S("rx", "STRING", rx)], f"LOINC {k}")
+        print(f"{k}: {len(con)} LOINC concepts by name:", "; ".join(con["concept_name"].astype(str).head(12)))
+        m = pd.DataFrame(columns=["person_id", "date", "concept_id", "value_as_number"])
+        if len(con) and len(pids):
+            m = C.q(MEAS_BY_IDS_SQL, [C.A("ids", "INT64", con["concept_id"].astype(int).tolist()),
+                                      C.A("pids", "INT64", [int(x) for x in pids])], f"measurements {k}",
+                    max_gib=K.RUN["max_gib"])
+        m["date"] = pd.to_datetime(m["date"])
+        out[k] = m
+    return out
+
+
+def event_after(ev, G, t0col, days=None, prior_days=None):
+    """First control event in (T0, T0 + days] (days None = to fu_end), censored at fu_end. prior = an event in the
+    prior_days before T0 (None = any time before): those people are left out of that control analysis."""
+    m = G[["person_id", t0col]].reset_index().merge(ev, on="person_id")
+    dd = (m["date"] - m[t0col]).dt.days
+    first = m.loc[dd > 0].groupby("index")["date"].min()
+    pr = m.loc[(dd <= 0) & ((dd > -prior_days) if prior_days else True), "index"].unique()
+    t_ev = R.dmap(G.index.to_series(), first)
+    end = G["fu_end"] if days is None else R.row_min([G["fu_end"], G[t0col] + days * DAY])
+    e = t_ev.notna() & (t_ev <= end)
+    stop = t_ev.where(e, end)
+    t = ((stop - G[t0col]).dt.days.clip(lower=1)) / 365.25
+    return t, e.astype(int), pd.Series(G.index.isin(pr), index=G.index)
 
 
 # =============================================================================
