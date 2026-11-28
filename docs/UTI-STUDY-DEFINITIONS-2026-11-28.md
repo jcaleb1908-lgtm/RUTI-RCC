@@ -1,4 +1,4 @@
-# UTI, recurrence and antibiotics in All of Us: definitions (U01, v1, 2026-11-28)
+# UTI, recurrence and antibiotics in All of Us: definitions (U01, v2, 2026-11-28)
 
 **Why this exists.** On 2026-11-28 the PI and the group dropped the kidney-cancer outcome (35 and 30 events; no comparison could be shown, README L14) and moved the study to UTI, recurrence and antibiotics. The PI asked for one final cohort and every table in a single run, with no blinding and no staged gate. Every estimate is therefore **exploratory**, and a written protocol for the chosen paper(s) should follow before submission. Code: `pipeline/uti_study.py` (definitions) and `pipeline/U01_uti_study.py` (the cell). It reuses the F02/F03 state of the RUTI-RCC run: UTI episodes, antibiotic courses, prophylaxis periods, eGFR, survey.
 
@@ -8,7 +8,7 @@
 |---|---|
 | UTI episode | As RUTI-RCC P§5: 31-day fixed window; qualifying = UTI code + urinary-active antibiotic within ±3 d, or + urine culture within ±7 d |
 | Index UTI (E1) | First qualifying episode per person with no coded UTI episode in the 365 d before it, dated 2008-01-01 to 2023-12-31 |
-| Eligibility | Age ≥ 18 at E1; first EHR activity ≥ 365 d before E1, ≥ 1 EHR visit and EHR condition + drug data in that year; no ESRD, dialysis or kidney transplant before E1 |
+| Eligibility | Age ≥ 18 at E1; first EHR activity ≥ 365 d before E1, ≥ 1 EHR visit and EHR condition + drug data in that year; no ESRD, dialysis or kidney transplant before E1; sex recorded as female or male (v2) |
 | Index antibiotic | Antibiotic course(s) started within ±3 d of E1. One class: nitrofurantoin, fosfomycin, TMP-SMX, fluoroquinolone, penicillin, cephalosporin, carbapenem/aztreonam, other class. Two or more classes, or none (culture-confirmed only), are their own groups |
 | Guideline groups | First-line = nitrofurantoin, fosfomycin, TMP-SMX (IDSA/ESCMID 2010, Gupta et al., Clin Infect Dis 2011;52:e103, doi:10.1093/cid/ciq257, PMID 21292654); fluoroquinolone (alternative; FDA Drug Safety Communication 2016-05-12); beta-lactam (when others cannot be used); other or several; none |
 | Uncomplicated cystitis | Women 18–64, lower-tract episode, outpatient or ED, no UTI-in-pregnancy code within 30 d, no catheter, neurogenic bladder, congenital urologic anomaly, kidney transplant status, stones or immunosuppression before E1. Women ≥ 65 otherwise uncomplicated are shown separately |
@@ -34,3 +34,21 @@ Every table goes through `aou_core.show` (counts 1–20 as `<=20`, complementary
 ## Known limits
 
 Antibiotics and UTIs outside the participating health systems are missed (L2); days supply is mostly missing, so treatment duration is not analysed; culture results (organism, susceptibility) are sparse, so local resistance cannot be used to judge TMP-SMX; pregnancy is identified only by UTI-in-pregnancy codes; SES is measured at enrollment, often after the UTI (L3); birth year only (L11); site-years with no drug records (L12).
+
+## v2 changes (2026-11-28, after the first exploratory U01 run)
+
+The first run (code `ef5eafb80530`) was read in the cloud project and not committed: in a few places a count of 1–20 could be recovered from other cells. v2 fixes that and adds the checks a paper needs.
+
+| Change | Why |
+|---|---|
+| People with no recorded sex are left out (flow step) | the tiny third sex level forced complementary hiding of the Male cells, which other tables then revealed |
+| Row percentages are blanked whenever the row total `n` is hidden | a percentage next to a hidden total gives the total back |
+| Trend tables use the index-UTI year | the antibiotic start year produced a 2024 row outside the 2008–2023 window |
+| Q-B flow: washout and "alive after the start" are one step | the arm totals in `cer_rates` would recover a small exclusion |
+| Q-A models adjust for EHR site (fixed effect; sites with < 300 people or < 21 events or non-events pooled); `or_nonfirst_nosite` and `or_culture_nosite` keep the version without site | separates person-level gaps from differences between health systems |
+| Recurrence predictor model drops diverged non-SES terms and refits; a diverged level is "not estimable" | the first run's model did not converge |
+| Balance tables `cer_balance`, `proph_balance`, `kid_balance` (max \|SMD\| before and after weighting, terms over 0.1, weight p1/p50/p99) | IPTW diagnostics |
+| `cer_uncomp`: Q-B in women 18–64 with uncomplicated cystitis | the guideline and trial population |
+| Q-C: rows without prophylaxis periods that start within 7 d of a UTI code | repeated treatment can look like prophylaxis |
+| Q-D: weights include the number of eGFR tests in the 2 years before the landmark; `kid_hr_tested` repeats the HRs in people with ≥ 4 tests | detection bias from more testing after recurrent UTI |
+| An IPTW Cox HR whose fit diverged is blanked, not shown with a note | |

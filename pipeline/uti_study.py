@@ -37,7 +37,8 @@ SPEC = dict(
     race_standalone_min=500,    # another race group is shown on its own when it has >= this many people
     egfr_years=5,               # Q-D slope window after T0
     fq_warning_date="2016-05-12",   # FDA Drug Safety Communication on fluoroquinolones
-    version="UTI-ABX-2026.11.28-v1",
+    site_min_n=300,             # Q-A models: EHR sites with fewer people (or < 21 events / non-events) are pooled
+    version="UTI-ABX-2026.11.28-v2",
 )
 MIN_EV = K.ANALYSIS["min_events_per_arm"]
 CUTOFF = pd.Timestamp(K.FOLLOWUP_CUTOFF)
@@ -191,6 +192,9 @@ def build_base(D, S=None):
     F = _index_treatment(D, F)
     F["ref"] = F["E1"]
     F = B.add_covariates(D, F.reset_index(drop=True), "UTI")
+    # sex must be recorded: the stratifier has two levels, so no complementary cell can be recovered from a tiny group
+    F = F.loc[F["sex"].isin(["Female", "Male"])].reset_index(drop=True)
+    flow.append(("sex recorded as female or male", len(F)))
     F["culture_done"] = F["confirmed_culture"].astype(bool)
     F["race_group"] = _race_group(F)
     F["hisp_origin"] = _hisp_origin(D, F)
@@ -270,7 +274,7 @@ def crosstab(tid, title, F, col, cats, note=None, strata=STRATA):
         return r
     T = strata_rows(F, fn, strata)
     return C.show(tid, title, T, counts=["n"] + ncols, partitions=[tuple(["n"] + ncols)], group_cols=["stratifier"],
-                  pct={"pct_" + nc[2:]: nc for nc in ncols}, note=note, max_rows=120)
+                  deps={"pct_" + nc[2:]: [nc, "n"] for nc in ncols}, note=note, max_rows=120)
 
 
 def binary_table(tid, title, F, flag, note=None, strata=STRATA, label="yes"):
@@ -278,12 +282,30 @@ def binary_table(tid, title, F, flag, note=None, strata=STRATA, label="yes"):
     return crosstab(tid, title, G, "_b", [label, "no"], note=note, strata=strata)
 
 
+def site_group(d, y, min_n=None):
+    """EHR site as a model term: sites with < min_n people, or < MIN_EV events or non-events, are pooled into
+    'pooled small sites' (so no site term diverges and no small site is identifiable)."""
+    min_n = SPEC["site_min_n"] if min_n is None else min_n
+    s = d["site"].astype(str)
+    g = pd.DataFrame({"s": s, "y": d[y].astype(int)}).groupby("s")["y"].agg(["size", "sum"])
+    ok = g.index[(g["size"] >= min_n) & (g["sum"] >= MIN_EV) & (g["size"] - g["sum"] >= MIN_EV)]
+    out = s.where(s.isin(ok), "pooled small sites")
+    p = out.eq("pooled small sites")
+    if p.any() and (d.loc[p, y].astype(int).sum() < MIN_EV or (1 - d.loc[p, y].astype(int)).sum() < MIN_EV):
+        big = out.loc[~p].value_counts().index[0] if (~p).any() else "pooled small sites"
+        out = out.where(~p, big)       # pooled group too thin on its own: fold it into the largest site
+    return out
+
+
 def or_rows(F, y, covs_extra=(), title_vars=SES_VARS):
     """Mutually adjusted logistic model: y ~ sex + age group + race/ethnicity + income + education + insurance +
     year + covs_extra. One row per non-reference level; OR blanked when the level has < MIN_EV events or non-events."""
-    covs = [v for v in title_vars if F[v].nunique() > 1] + ["t0_year"] + [c for c in covs_extra if F[c].nunique() > 1]
     d = F.copy()
     d["_y"] = d[y].astype(int)
+    if "site" in covs_extra:
+        d["site_grp"] = site_group(d, "_y")
+        covs_extra = [c if c != "site" else "site_grp" for c in covs_extra]
+    covs = [v for v in title_vars if d[v].nunique() > 1] + ["t0_year"] + [c for c in covs_extra if d[c].nunique() > 1]
     refs = {v: REFS[v] for v in covs if v in REFS and REFS[v] in set(d[v].astype(str))}
     for v in covs:
         if v in REFS:
@@ -359,10 +381,9 @@ def build_cer(D, F):
     cs = D["courses"]
     m = G[["person_id", "T0"]].reset_index().merge(cs[["person_id", "c_start"]], on="person_id")
     wash = m.loc[(m["c_start"] < m["T0"]) & (m["c_start"] >= m["T0"] - SPEC["washout_days"] * DAY), "index"].unique()
-    G = G.loc[~G.index.isin(wash)]
-    flow.append((f"no antibiotic course of any class in the {SPEC['washout_days']} d before (new user)", len(G)))
-    G = G.loc[G["fu_end"] > G["T0"]]
-    flow.append(("alive with EHR activity after the antibiotic start", len(G)))
+    G = G.loc[~G.index.isin(wash) & (G["fu_end"] > G["T0"])]
+    flow.append((f"no antibiotic course of any class in the {SPEC['washout_days']} d before (new user), alive with EHR "
+                 "activity after the antibiotic start", len(G)))
     # 30-day treatment failure: a new urinary-indicated course, or an upper-UTI code, on days 4-30
     lo, hi = 3, SPEC["fail_days"]
     cu = cs.loc[cs["urinary"], ["person_id", "c_start"]].rename(columns={"c_start": "date"})
@@ -406,9 +427,33 @@ def iptw_cox(G, time, event, covs, levels=ARMS, labels=None):
             continue
         j = list(X.columns).index(f"arm[{a}]")
         b, se = fit["beta"][j], fit["se"][j]
+        if fit.get("divergent") or not (np.isfinite(b) and np.isfinite(se)):
+            rows.append({"comparison": lab, "note": "not estimable"})
+            continue
         rows.append({"comparison": lab, "HR": float(np.exp(b)), "lo": float(np.exp(b - 1.96 * se)),
-                     "hi": float(np.exp(b + 1.96 * se)), "p": float(2 * (1 - _ncdf(abs(b / se)))),
-                     "note": "not estimable" if fit.get("divergent") else ""})
+                     "hi": float(np.exp(b + 1.96 * se)), "p": float(2 * (1 - _ncdf(abs(b / se)))), "note": ""})
+    return rows
+
+
+def balance_rows(G, covs, levels, labels):
+    """Covariate balance of the IPTW used in iptw_cox: max |SMD| before and after weighting, number of design
+    terms with |SMD| > 0.1 after weighting, and the weight distribution (p1 / p50 / p99). No counts."""
+    lv = [x for x in levels if (G["arm"] == x).any()]
+    if len(lv) < 2:
+        return []
+    cv = [c for c in covs if c in G and G[c].astype(str).nunique() > 1]
+    sw, info = O.person_weights(G, "arm", lv, cv)
+    X = info["X"]
+    a = G["arm"].values
+    rows = []
+    for lev in lv[1:]:
+        b = A.balance(X, a, lev, lv[0], sw.values)
+        rows.append({"comparison": f"{labels[lev]} vs {labels[lv[0]]}", "design_terms": len(b),
+                     "max_abs_smd_unweighted": float(b["smd_unweighted"].abs().max()),
+                     "max_abs_smd_weighted": float(b["smd_weighted"].abs().max()),
+                     "terms_abs_smd_over_0.1_weighted": int((b["smd_weighted"].abs() > 0.1).sum()),
+                     "worst_term_weighted": str(b.loc[b["smd_weighted"].abs().idxmax(), "term"])})
+    rows.append({"comparison": "stabilized weights p1 / p50 / p99", "worst_term_weighted": C.pctl(sw, (1, 50, 99))})
     return rows
 
 
@@ -486,6 +531,8 @@ def build_proph(D, F):
     P["hisp_origin"] = _hisp_origin(D, P)
     P["age_group"] = pd.cut(P["age_t0"], [0, 45, 65, 200], right=False, labels=["18-44", "45-64", "65+"]).astype(str)
     P["arm"] = P["agent"]
+    uc = D["uti_codes"][["person_id", "date"]].merge(P[["person_id", "p_start"]].reset_index(), on="person_id")
+    P["starts_at_uti"] = P.index.isin(uc.loc[(uc["date"] - uc["p_start"]).dt.days.abs() <= 7, "index"].unique())
     nx = _next_episode(D, P.assign(after=P["p_start"] + 7 * DAY), "after")
     for nm, end in (("ontx", R.row_min([P["fu_end"], P["p_end"]])),
                     ("itt12", R.row_min([P["fu_end"], P["p_start"] + 365 * DAY]))):
@@ -513,6 +560,9 @@ def build_kidney(D, F):
     base = m.loc[(m["date"] < m["T0"]) & (m["date"] >= m["T0"] - 730 * DAY)].sort_values(["index", "date"])
     b = base.groupby("index")["egfr"].last()
     K_["egfr_base"] = K_.index.to_series().map(b)
+    nt = base.groupby("index").size()
+    K_["n_egfr_tests_base"] = pd.cut(K_.index.to_series().map(nt).fillna(0), [0, 1, 2, 4, 7, 1e6], right=False,
+                                     labels=["0", "1", "2-3", "4-6", "7+"]).astype(str)
     K_ = K_.loc[K_["egfr_base"].notna()]
     flow.append(("an eGFR in the 2 years before the landmark", len(K_)))
     K_["egfr_base_cat"] = pd.cut(K_["egfr_base"], [0, 30, 60, 90, 1e4], right=False,

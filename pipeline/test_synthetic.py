@@ -588,6 +588,22 @@ def test_uti_end_to_end():
     check("disclosure: no saved table (F00-F10, U01) shows a count 1-20", not bad, ", ".join(bad[:10]))
     for t in ("U01_kid_hr.csv", "U01_proph_hr.csv"):
         check(f"U01: {t} has an estimate on synthetic data", pd.read_csv(run / "tables" / t)["HR"].notna().any())
+    check("U01: sex is female or male for everyone (no tiny 'Missing' group to subtract)",
+          UF["sex"].isin(["Female", "Male"]).all())
+    leak = []
+    for f in sorted((run / "tables").glob("U01_*.csv")):
+        d = pd.read_csv(f, dtype=str)
+        if "n" not in d.columns:
+            continue
+        pc = [c for c in d.columns if c.startswith("pct_")]
+        hid = d["n"].eq("<=20")
+        if pc and hid.any() and d.loc[hid, pc].notna().any().any():
+            leak.append(f.name)
+    check("disclosure: no U01 row shows a percentage when its total n is hidden", not leak, ", ".join(leak))
+    tr = pd.read_csv(run / "tables" / "U01_trend_all.csv", dtype=str)
+    check("U01: trend years are index-UTI years (2008-2023)", tr["level"].astype(int).between(2008, 2023).all())
+    pf = pd.read_csv(run / "tables" / "U01_cer_flow.csv", dtype=str)
+    check("U01: Q-B flow has no small exclusion that the arm totals would reveal", len(pf) == 2)
 
 
 if __name__ == "__main__":
