@@ -17,6 +17,144 @@ for n in ("uti_codes", "abx_records"):
 S = C.load_state("code_sets", internal=False, required=False)
 C.CFG["footnote_extra"] = (C.CFG.get("footnote_extra", "") + " | " if C.CFG.get("footnote_extra") else "") + U.SPEC["version"]
 ST = {}
+# What each table or model is, what it accounts for, and why it was produced. Printed as a "Method:" line under
+# every table (Jonathan, 2026-11-28).
+_SES = "sex, age group, race and ethnicity, income, education and insurance"
+_PS = ("age, sex, index year, care setting, lower or upper UTI, race and ethnicity, income, education, insurance, "
+       "smoking, BMI, hypertension, diabetes, CKD, eGFR, kidney stones, immunosuppression, penicillin allergy, "
+       "resistant organism, prior UTI episodes, prior antibiotic courses, visits in the prior year, urine culture "
+       "and complicated UTI")
+_IPTW = ("Inverse probability of treatment weighting (IPTW): a propensity model predicts each person's first "
+         "antibiotic class from the baseline covariates, and each person is weighted by 1 / P(the class they got), "
+         "stabilized and truncated at the 1st and 99th percentiles, so the arms look alike at baseline. A Cox model on "
+         "the weighted cohort, stratified by EHR site (each site its own baseline hazard) with robust SE, compares the "
+         "time to the outcome. Doubly robust rows also put every covariate in the Cox model, so the estimate stays "
+         "unbiased if either the weights or the outcome model is right.")
+EXPLAIN = {
+    "flow": "Descriptive. Each step shows who remains after one inclusion or exclusion rule, in order, so a reader "
+            "can see how the cohort was built and how many people each rule removed.",
+    "table1": "Descriptive. Baseline characteristics by index antibiotic group. No model. It shows who gets which "
+              "group before any adjustment, and which variables the models must account for.",
+    "timing": "Descriptive. Index years, follow-up time, and the share of index UTIs before All of Us enrollment "
+              "(left truncation, limitation L4).",
+    "abx_all": "Descriptive row percentages, no adjustment. Index antibiotic by drug, overall and within each "
+               "stratifier, to show raw prescribing differences.",
+    "guide_all": "Descriptive row percentages, no adjustment. Index antibiotic by IDSA/ESCMID 2011 guideline group "
+                 "(first-line = nitrofurantoin, TMP-SMX, fosfomycin) in all treated adults.",
+    "guide_uncomp": "Descriptive. Guideline concordance where the guideline applies directly: uncomplicated cystitis "
+                    "in women 18-64 (IDSA/ESCMID 2011). This is the main outcome of the paper.",
+    "abx_uncomp": "Descriptive. The same population as guide_uncomp, by single drug.",
+    "guide_uncomp65": "Descriptive. Women 65+ with otherwise uncomplicated cystitis, where Beers 2023 adds kidney-"
+                      "function cautions; shown apart because the guideline fits them less well.",
+    "guide_men": "Descriptive. Men: every male UTI counts as complicated in the guideline, so first-line rates are "
+                 "expected to be lower and are not a quality measure here.",
+    "culture": "Descriptive. Urine culture within 7 days of the index UTI. Guidelines do not require a culture for "
+               "uncomplicated cystitis but do for complicated or recurrent UTI.",
+    "culture_uncomp": "Descriptive. Urine culture in uncomplicated cystitis, women 18-64.",
+    "or_nonfirst": "Logistic regression. Outcome: a non-first-line antibiotic (fluoroquinolone or beta-lactam) in "
+                   f"uncomplicated cystitis, women 18-64. Every variable listed is adjusted for the others ({_SES}), "
+                   "plus index year, care setting and EHR site as a fixed effect. Site is in the model because "
+                   "prescribing habits differ by health system, and who goes to which system differs by ethnicity "
+                   "and insurance. Each OR is the gap for that group compared with the reference, among people "
+                   "treated in the same site, year and setting.",
+    "pr_nonfirst": "The same model as or_nonfirst on the risk scale: modified Poisson regression (log link), SE "
+                   "clustered by EHR site. Because a non-first-line drug is common (about 40%), an OR overstates the "
+                   "relative difference; the prevalence ratio (PR) and the adjusted % (everyone set to that level, "
+                   "other covariates as observed) read directly. These are the numbers to report.",
+    "or_nonfirst_nosite": "The same model as or_nonfirst without EHR site. Comparing it with or_nonfirst shows how much "
+                          "of each group gap is explained by where people get care (between sites) rather than by how "
+                          "they are treated inside a site.",
+    "or_fq_uncomp": "Logistic regression: fluoroquinolone vs first-line (beta-lactams left out) in uncomplicated "
+                    f"cystitis, women 18-64, adjusted for {_SES}, index year, care setting and EHR site. "
+                    "Fluoroquinolones are the drug class the FDA warned against in 2016 for uncomplicated UTI.",
+    "pr_fq_uncomp": "The same model as or_fq_uncomp as a modified Poisson regression: prevalence ratios and "
+                    "adjusted %.",
+    "or_fq_all": "Logistic regression: fluoroquinolone vs first-line in all treated adults, adjusted for "
+                 f"{_SES}, index year, setting, lower or upper UTI, complicated UTI, diabetes, CKD and EHR site, "
+                 "because fluoroquinolones are appropriate for some complicated and upper UTIs.",
+    "pr_fq_all": "The same model as or_fq_all as a modified Poisson regression: prevalence ratios and adjusted %.",
+    "or_culture": f"Logistic regression: urine culture within 7 days, adjusted for {_SES}, index year, setting, "
+                  "lower or upper UTI, complicated UTI and EHR site. It asks whether some groups are cultured less "
+                  "at the same site and for the same kind of UTI.",
+    "pr_culture": "The same model as or_culture as a modified Poisson regression: prevalence ratios and adjusted %.",
+    "or_culture_nosite": "The same model as or_culture without EHR site, to show how much of each gap is between "
+                         "sites.",
+    "or_fq_hisp": "Logistic regression among Hispanic participants only: fluoroquinolone vs first-line by Hispanic "
+                  "origin (reference Mexican, the largest group), adjusted for sex, age, income, education, "
+                  "insurance, setting, UTI type, complicated UTI and EHR site. It tests whether the Hispanic group "
+                  "hides different patterns by origin (Puerto Rican, Dominican, ...).",
+    "beers": "Descriptive safety checks against the AGS Beers Criteria 2023: nitrofurantoin with low kidney "
+             "function, fluoroquinolones in people 65+, and long-term nitrofurantoin prophylaxis.",
+    "trend_all": "Descriptive. Antibiotic group by index year, all treated adults, to show the change over "
+                 "2008-2023.",
+    "trend_uncomp": "Descriptive. Antibiotic group by index year in uncomplicated cystitis, women 18-64.",
+    "its": "Interrupted time series: segmented logistic regression of a fluoroquinolone (vs any other antibiotic) on "
+           "calendar time, with a jump (level change) and a change in slope at the FDA safety communication "
+           "(2016-05-12). The pre-existing trend is modelled, so the level and slope changes measure the change at "
+           "the warning beyond the decline already under way. Repeated by race and ethnicity, insurance and income.",
+    "its_placebo": "Negative control for its: the same model at a fake date (2012-05-12), using only index UTIs "
+                   "before the real warning. A level change near 1 here supports that the drop in its is tied to "
+                   "the warning and not to the model shape.",
+    "cer_flow": "Descriptive. Q-B cohort: index UTIs treated with one study class, new users (no antibiotic in the "
+                "90 days before), alive with follow-up.",
+    "cer_table1": "Descriptive. Baseline characteristics by first antibiotic class, before weighting.",
+    "cer_arms": "Descriptive. First antibiotic class within each stratifier.",
+    "cer_rates": "Descriptive. Events, person-years and crude rates by first class, before weighting.",
+    "cer_fail30": "IPTW (weights from the propensity model on " + _PS + "). Weighted risk of treatment failure by "
+                  "day 30 (a new urinary antibiotic or an upper-UTI code on days 4-30) and the weighted OR vs "
+                  "nitrofurantoin/fosfomycin. It compares how well each class clears the infection.",
+    "cer_cif": "IPTW cumulative incidence of recurrence at 12 months (Aalen-Johansen), with death as a competing "
+               "risk, so people who die are not counted as if they could still recur.",
+    "cer_hr": _IPTW + " Covariates: " + _PS + ". Lower-UTI-only rows remove upper UTIs, which were not balanced "
+              "by the weights because nitrofurantoin is not a pyelonephritis drug.",
+    "cer_balance": "Diagnostic. Standardized mean difference (SMD) of every propensity-model term between arms, "
+                   "before and after weighting. |SMD| <= 0.1 after weighting means the arms are comparable on that "
+                   "term. This checks whether the IPTW worked.",
+    "cer_controls": "Controls for the Q-B model, with the same IPTW Cox. Positive controls (C. difficile after "
+                    "fluoroquinolones and beta-lactams, tendon injury after fluoroquinolones) should show a raised "
+                    "HR if the data and model can detect a real drug effect. Negative control (cataract) should give "
+                    "HR about 1; a different result would point to residual confounding or differences in care "
+                    "contact.",
+    "cer_uncomp": "The Q-B analyses (IPTW risk and Cox) restricted to uncomplicated cystitis in women 18-64, the "
+                  "group the guideline addresses, where confounding by severity is smallest.",
+    "cer_hr_strata": "IPTW Cox for 12-month recurrence within each stratum, with weights refitted inside the "
+                     "stratum. It asks whether the best first antibiotic differs by sex, ethnicity, age or SES.",
+    "recur_strata": "Descriptive. Share with a recurrence within 12 months of the index UTI, by stratifier.",
+    "recur_predictors": "Cox regression of time to recurrence within 12 months, stratified by EHR site with "
+                        f"robust SE. Every variable listed ({_SES}) is adjusted for the others and for index year, "
+                        "diabetes, stones, CKD, immunosuppression, complicated UTI and prior UTI episodes. It shows "
+                        "who is at higher risk of a recurrence, independent of the clinical risk factors.",
+    "proph_who": "Descriptive. Among adults with recurrent UTI in the first year, who received prophylaxis within "
+                 "2 years and which agent.",
+    "culture_recurrent": "Descriptive. Urine culture at the index UTI among adults who went on to have recurrent "
+                         "UTI (guidelines recommend a culture in recurrent UTI).",
+    "proph_flow": "Descriptive. Q-C cohort: first prophylaxis period after recurrent UTI.",
+    "proph_rates": "Descriptive. Breakthrough UTIs and crude rates by prophylaxis agent, on treatment and over 12 "
+                   "months from the start (intention to treat).",
+    "proph_hr": _IPTW.replace("first antibiotic class", "prophylaxis agent") + " Reference: nitrofurantoin. Rows "
+                "without periods that start at a UTI code remove courses that may be treatment rather than "
+                "prophylaxis. Cataract (negative) and C. difficile (positive) are the control outcomes.",
+    "proph_balance": "Diagnostic. SMD balance of the Q-C weights (see cer_balance).",
+    "kid_flow": "Descriptive. Q-D cohort (paper 2, parked).",
+    "kid_groups": "Descriptive. Recurrent vs single UTI in the first year by stratifier.",
+    "kid_rates": "Descriptive. Kidney outcomes, person-years and crude rates by first-year UTI group.",
+    "kid_hr": "Landmark analysis at index + 365 d: " + _IPTW.replace("first antibiotic class", "UTI group "
+              "(recurrent vs single)") + " The weights include the number of eGFR tests before the landmark, so "
+              "people tested more often are compared with people tested as often.",
+    "kid_hr_tested": "Detection check: the kid_hr models in people with >= 4 eGFR tests before the landmark. If the "
+                     "HR holds where everyone is well tested, more testing alone does not explain it.",
+    "kid_controls": "Controls for Q-D. Negative control outcome (cataract) should give HR about 1. Positive control "
+                    "exposure (diabetes -> eGFR < 60 or CKD) should give a clearly raised HR, showing the kidney "
+                    "outcome definition works.",
+    "kid_other_labs": "Descriptive. How many people have cystatin C or urine albumin/creatinine tests, to decide "
+                      "whether these markers can be used as outcomes.",
+    "kid_balance": "Diagnostic. SMD balance of the Q-D weights (see cer_balance).",
+    "kid_slope": "Descriptive. Each person's eGFR slope over 5 years after the landmark (ml/min/1.73 m2 per year, "
+                 "linear fit, people with enough tests).",
+}
+C.STATE["explain"] = EXPLAIN
+
+
 T1_VARS = ["age_group", "sex", "race_group", "income", "education", "insurance", "ep_type", "setting", "culture_done",
            "complicated", "uncomplicated_cystitis", "diabetes", "ckd_pre_e1", "egfr_cat", "stones", "immunosuppression",
            "pcn_allergy", "bmi_cat", "coding_era"]

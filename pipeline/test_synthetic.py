@@ -654,6 +654,12 @@ def test_uti_end_to_end():
     check("U01: recurrence predictors estimated (v2 had every term 'not estimable')", rp["HR"].notna().sum() > 3)
     ch = pd.read_csv(run / "tables" / "U01_cer_hr.csv")
     check("U01: Q-B lower-UTI-only HRs present", ch["method"].astype(str).str.contains("lower UTI only").any())
+    blocks = txt[txt.rfind("\n--- U01.flow "):].split("\n--- U01.")[1:]
+    nometh = [b.split()[0] for b in blocks if "\nMethod: " not in b]
+    check("U01: every table has a Method line", not nometh, ", ".join(nometh[:10]))
+    um = run / "internal_unmasked" / "ALL_TABLES_UNMASKED_WORKBENCH_ONLY.txt"
+    check("U01: unmasked review copy is written outside tables/ (Workbench only)", um.exists()
+          and not list((run / "tables").glob("*UNMASKED*")))
     U.nest_reset()
     ids = np.arange(1000, 1060)
     U.nested_show("guard_a", "guard test parent", pd.DataFrame([{"g": "x", "n": 60}]), {(0, "n"): ids}, counts=["n"])
