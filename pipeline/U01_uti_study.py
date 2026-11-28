@@ -1,0 +1,317 @@
+##### BEGIN U01 UTI, recurrence and antibiotics: final cohort and every table in one run #####
+# Redesign of 2026-11-28 (PI and group meeting): the kidney-cancer outcome is dropped. Uses the F02/F03 state of the
+# run folder (diagnoses, drugs, visits, labs, survey, UTI episodes, antibiotic courses, prophylaxis, eGFR).
+# No blinding and no staged gate (PI decision 2026-11-28): every table is built in this one cell. Masking is unchanged:
+# aou_core.show hides counts 1-20 and complementary cells; an OR / HR / risk needs >= 21 events per compared group.
+import numpy as np
+import pandas as pd
+import aou_core as C
+import _config as K
+import outcomes as O
+import uti_study as U
+
+C.begin("U01", "UTI, recurrence and antibiotics (final cohort, all tables)")
+D = O.load_D()
+for n in ("uti_codes", "abx_records"):
+    D[n] = C.load_state(n)
+S = C.load_state("code_sets", internal=False, required=False)
+C.CFG["footnote_extra"] = (C.CFG.get("footnote_extra", "") + " | " if C.CFG.get("footnote_extra") else "") + U.SPEC["version"]
+ST = {}
+T1_VARS = ["age_group", "sex", "race_group", "income", "education", "insurance", "ep_type", "setting", "culture_done",
+           "complicated", "uncomplicated_cystitis", "diabetes", "ckd_pre_e1", "egfr_cat", "stones", "immunosuppression",
+           "pcn_allergy", "bmi_cat", "coding_era"]
+
+
+def table1(tid, title, F, by, levels, labels=None):
+    rows = []
+    for v in T1_VARS:
+        if v not in F:
+            continue
+        s = F[v].map({True: "Yes", False: "No"}) if F[v].dtype == bool else F[v].astype(str)
+        for lev in U.order_levels(F.assign(**{v: s}), v):
+            r = {"variable": v, "level": lev, "n_all": int(s.eq(lev).sum())}
+            for g in levels:
+                r[f"n_{U.slug(labels.get(g, g) if labels else g)}"] = int((s.eq(lev) & F[by].eq(g)).sum())
+            rows.append(r)
+    T = pd.DataFrame(rows)
+    cnt = [c for c in T.columns if c.startswith("n_")]
+    for v in ("age_t0",):
+        r = {"variable": "age (p25 / p50 / p75)", "level": C.pctl(F[v])}
+        rows.append(r)
+    T = pd.concat([T, pd.DataFrame(rows[-1:])], ignore_index=True)
+    return C.show(tid, title, T, counts=cnt, partitions=[tuple(cnt)], group_cols=["variable"], max_rows=200)
+
+
+# =============================================================================
+def p_cohort():
+    """Incident UTI cohort, flow, Table 1 by index antibiotic group."""
+    F, flow = U.build_base(D, S)
+    ST["F"] = F
+    C.save_state(F, "uti_cohort")
+    C.show("flow", "Incident UTI cohort flow (masked)", C.flow_mask(flow), counts=["n", "excluded"])
+    table1("table1", "Table 1: incident UTI cohort by index antibiotic group (guideline groups)", F, "guideline_group",
+           U.GUIDE_CATS)
+    fu = pd.DataFrame([{"index_year_p25_p50_p75": C.pctl(F["E1"].dt.year),
+                        "follow_up_years_p25_p50_p75": C.pctl((F["fu_end"] - F["E1"]).dt.days / 365.25),
+                        "share_index_before_enrollment": float((F["years_t0_to_enrollment"] > 0).mean())}])
+    C.show("timing", "Index year and follow-up (all persons)", fu, counts=[])
+C.part("1 incident UTI cohort", p_cohort)
+
+
+def p_who():
+    """Q-A: who gets which antibiotic and a urine culture, overall and by every stratifier; guideline comparison."""
+    F = ST["F"]
+    U.crosstab("abx_all", "Index antibiotic for an incident UTI, all adults (row %)", F, "index_abx", U.INDEX_CATS)
+    U.crosstab("guide_all", "Index antibiotic by guideline group, all adults (row %)", F, "guideline_group", U.GUIDE_CATS,
+               note="First-line = nitrofurantoin, fosfomycin or TMP-SMX (IDSA/ESCMID 2010).")
+    T = F.loc[F["treated"]]
+    unc = T.loc[T["uncomplicated_cystitis"]]
+    U.crosstab("guide_uncomp", "Guideline concordance: uncomplicated cystitis, women 18-64, treated (row %)", unc,
+               "guideline_group", U.GUIDE_CATS[:-1],
+               note="Uncomplicated = lower UTI, outpatient or ED, no pregnancy UTI code, catheter, neurogenic bladder, "
+                    "congenital anomaly, kidney transplant, stones or immunosuppression. Concordant = First-line.")
+    U.crosstab("abx_uncomp", "Index antibiotic: uncomplicated cystitis, women 18-64, treated (row %)", unc, "index_abx",
+               U.INDEX_CATS[:-1])
+    U.crosstab("guide_uncomp65", "Index antibiotic group: otherwise uncomplicated cystitis, women 65+, treated (row %)",
+               T.loc[T["uncomplicated_women_65plus"]], "guideline_group", U.GUIDE_CATS[:-1])
+    U.crosstab("guide_men", "Index antibiotic group: men, treated (row %)", T.loc[T["sex"].eq("Male")], "guideline_group",
+               U.GUIDE_CATS[:-1], strata=[s for s in U.STRATA if s[1] != "sex"])
+    U.binary_table("culture", "Urine culture within 7 days of the index UTI, all adults (row %)", F, "culture_done",
+                   label="culture")
+    U.binary_table("culture_uncomp", "Urine culture within 7 days: uncomplicated cystitis, women 18-64 (row %)",
+                   F.loc[F["uncomplicated_cystitis"]], "culture_done", label="culture")
+    # adjusted ORs
+    fl = unc.loc[unc["guideline_group"].isin(["First-line", "Fluoroquinolone", "Beta-lactam"])].copy()
+    fl["non_first_line"] = ~fl["guideline_group"].eq("First-line")
+    fl["fq"] = fl["guideline_group"].eq("Fluoroquinolone")
+    for tid, title, d, y, extra in (
+            ("or_nonfirst", "Adjusted OR of a non-first-line antibiotic (fluoroquinolone or beta-lactam): uncomplicated "
+             "cystitis, women 18-64", fl, "non_first_line", ["setting"]),
+            ("or_fq_uncomp", "Adjusted OR of a fluoroquinolone vs first-line: uncomplicated cystitis, women 18-64",
+             fl.loc[fl["guideline_group"].ne("Beta-lactam")], "fq", ["setting"]),
+            ("or_fq_all", "Adjusted OR of a fluoroquinolone vs first-line: all treated adults",
+             T.loc[T["guideline_group"].isin(["First-line", "Fluoroquinolone"])].assign(
+                 fq=lambda x: x["guideline_group"].eq("Fluoroquinolone")), "fq",
+             ["setting", "ep_type", "complicated", "diabetes", "ckd_pre_e1"]),
+            ("or_culture", "Adjusted OR of a urine culture within 7 days: all adults", F, "culture_done",
+             ["setting", "ep_type", "complicated"])):
+        R_ = U.or_rows(d, y, extra)
+        C.show(tid, title, R_, counts=[], note="Mutually adjusted for sex, age group, race and ethnicity, income, "
+               f"education, insurance, index year and {', '.join(extra)}. Model status: {R_.attrs.get('status')}.")
+    H = F.loc[F["hisp_origin"].notna() & F["treated"] & F["guideline_group"].isin(["First-line", "Fluoroquinolone"])]
+    if len(H):
+        R_ = U.or_rows(H.assign(fq=H["guideline_group"].eq("Fluoroquinolone")), "fq", ["setting", "ep_type", "complicated"],
+                       title_vars=["hisp_origin", "sex", "age_group", "income", "education", "insurance"])
+        C.show("or_fq_hisp", "Adjusted OR of a fluoroquinolone vs first-line by Hispanic origin (Hispanic participants)",
+               R_, counts=[], note="Reference Mexican (largest group).")
+    # Beers 2023 checks
+    rows = []
+    nit = T.loc[T["index_abx"].eq("Nitrofurantoin")]
+    rows.append({"check": "nitrofurantoin for the index UTI with eGFR < 30 in the prior year (Beers: avoid if CrCl < 30)",
+                 "n_denominator": int(nit["egfr"].notna().sum()), "n_flagged": int((nit["egfr"] < 30).sum())})
+    fq = T.loc[T["guideline_group"].eq("Fluoroquinolone")]
+    rows.append({"check": "fluoroquinolone index courses given to people aged 65+",
+                 "n_denominator": len(fq), "n_flagged": int(fq["age_t0"].ge(65).sum())})
+    pr = D["prophylaxis"]
+    lng = pr.loc[pr["agent"].eq("nitrofurantoin") & pr["person_id"].isin(F["person_id"])]
+    rows.append({"check": "people with a nitrofurantoin prophylaxis period (Beers: avoid for long-term suppression)",
+                 "n_denominator": int(F["person_id"].nunique()), "n_flagged": int(lng["person_id"].nunique())})
+    B_ = pd.DataFrame(rows)
+    B_["pct_flagged"] = 100 * B_["n_flagged"] / B_["n_denominator"].replace(0, np.nan)
+    C.show("beers", "Prescribing safety checks against the 2023 AGS Beers Criteria", B_,
+           counts=["n_denominator", "n_flagged"], partitions=[], pct={"pct_flagged": "n_flagged"})
+C.part("2 Q-A who gets which antibiotic", p_who)
+
+
+def p_trend():
+    """Q-A: yearly antibiotic mix and the fluoroquinolone interrupted time series around the FDA 2016 communication."""
+    F = ST["F"]
+    T = F.loc[F["treated"]].assign(year=lambda x: x["T0"].dt.year.astype(str))
+    for tid, title, d in (("trend_all", "Index antibiotic group by year, all treated adults (row %)", T),
+                          ("trend_uncomp", "Index antibiotic group by year: uncomplicated cystitis, women 18-64 (row %)",
+                           T.loc[T["uncomplicated_cystitis"]])):
+        U.crosstab(tid, title, d, "guideline_group", U.GUIDE_CATS[:-1], strata=[("Year", "year")])
+    rows = [("All treated adults", pd.Series(True, index=F.index)),
+            ("Uncomplicated cystitis, women 18-64", F["uncomplicated_cystitis"])]
+    for var in ("race_group", "insurance", "income"):
+        for lev in U.order_levels(F, var):
+            rows.append((f"Uncomplicated cystitis, {var} = {lev}", F["uncomplicated_cystitis"] & F[var].astype(str).eq(lev)))
+    C.show("its", "Fluoroquinolone share before and after the FDA safety communication (2016-05-12): segmented "
+           "logistic regression", U.its(F, rows), counts=[],
+           note="OR_level_change = immediate change at the communication; OR_slope_change_per_year = change in the yearly "
+                "trend after it; robust SE.")
+C.part("3 Q-A trends and FDA 2016", p_trend)
+
+
+def p_cer():
+    """Q-B: which first antibiotic leads to less treatment failure and recurrence (IPTW, new users)."""
+    G, flow = U.build_cer(D, ST["F"])
+    ST["G"] = G
+    C.show("cer_flow", "Q-B cohort flow (masked)", C.flow_mask(flow), counts=["n", "excluded"])
+    lab = U.ARM_LABEL
+    table1("cer_table1", "Q-B Table 1 by first antibiotic class", G, "arm", U.ARMS, lab)
+    U.crosstab("cer_arms", "Q-B first antibiotic class by stratifier (row %)", G.assign(arm_l=G["arm"].map(lab)), "arm_l",
+               [lab[a] for a in U.ARMS])
+    rows = []
+    for a in U.ARMS:
+        s = G.loc[G["arm"].eq(a)]
+        rows.append({"arm": lab[a], "n": len(s), "events_fail30": int(s["fail30"].sum()),
+                     "events_recur12": int(s["ev_recur"].sum()), "person_years_recur12": float(s["t_recur"].sum()),
+                     "events_pyelo12": int(s["ev_pyelo"].sum())})
+    R_ = pd.DataFrame(rows)
+    R_["rate_recur12_per_100py"] = 100 * R_["events_recur12"] / R_["person_years_recur12"]
+    C.show("cer_rates", "Q-B events by first antibiotic class (the only table with event counts by arm)", R_,
+           counts=["n", "events_fail30", "events_recur12", "events_pyelo12"], partitions=[], group_cols=[],
+           deps={"rate_recur12_per_100py": ["events_recur12"]})
+    covs = U.PS_COVS
+    C.show("cer_fail30", "Q-B treatment failure by day 30: IPTW risk and OR vs nitrofurantoin/fosfomycin",
+           pd.DataFrame(U.iptw_risk(G, "fail30", covs)), counts=[],
+           note="Failure = a new urinary-indicated antibiotic course or an upper-UTI code on days 4-30.")
+    C.show("cer_cif", "Q-B 12-month cumulative incidence of recurrence (IPTW, death competing)",
+           pd.DataFrame(U.weighted_cif(G, "t_recur", "ev_recur", "death_recur", covs)), counts=[])
+    out = []
+    for nm, t, e in (("Recurrence within 12 months (primary)", "t_recur", "ev_recur"),
+                     ("Recurrence over all follow-up", "t_recur_all", "ev_recur_all"),
+                     ("Pyelonephritis within 12 months", "t_pyelo", "ev_pyelo")):
+        for r in U.iptw_cox(G, t, e, covs):
+            out.append({"outcome": nm, **r})
+    C.show("cer_hr", "Q-B hazard ratios vs nitrofurantoin/fosfomycin (IPTW Cox, site strata, robust SE)",
+           pd.DataFrame(out), counts=[])
+    out = []
+    for sname, var in U.STRATA[1:]:
+        for lev in U.order_levels(G, var):
+            s = G.loc[G[var].astype(str).eq(lev)]
+            for r in U.iptw_cox(s, "t_recur", "ev_recur", [c for c in covs if c != var]):
+                out.append({"stratifier": sname, "level": lev, **r})
+    C.show("cer_hr_strata", "Q-B 12-month recurrence HRs vs nitrofurantoin/fosfomycin within each stratum (IPTW Cox)",
+           pd.DataFrame(out), counts=[], max_rows=300,
+           note="Weights refitted within each stratum; an HR is shown only when both arms have >= 21 events.")
+C.part("4 Q-B first antibiotic and recurrence", p_cer)
+
+
+def p_predictors():
+    """Who has a recurrence: mutually adjusted Cox for recurrence within 12 months of the index UTI (all adults)."""
+    F = ST["F"].copy()
+    end = pd.concat([F["fu_end"], F["E1"] + U.SPEC["recur_days"] * U.DAY], axis=1).min(axis=1)
+    e = F["next_ep"].notna() & (F["next_ep"] <= end)
+    F["t"] = ((F["next_ep"].where(e, end) - F["E1"]).dt.days.clip(lower=1)) / 365.25
+    F["ev"] = e.astype(int)
+    U.binary_table("recur_strata", "Recurrence within 12 months of the index UTI, all adults (row %)",
+                   F.assign(r=F["ev"].astype(bool)), "r", label="recurrence")
+    covs = [v for v in U.SES_VARS if F[v].nunique() > 1] + ["t0_year", "diabetes", "stones", "ckd_pre_e1",
+                                                             "immunosuppression", "complicated", "prior_uti_episodes"]
+    for v in U.SES_VARS:
+        F[v] = F[v].astype(str)
+    refs = {v: U.REFS[v] for v in U.SES_VARS if U.REFS[v] in set(F[v])}
+    try:
+        r = C.fit_cox(F, "t", "ev", covs[0], covs[1:], cat_ref=refs)
+    except Exception as ex:      # singular design (a level with no events): fall back to the SES variables only
+        print("full model not estimable:", type(ex).__name__, "- refitting with the SES variables and year only")
+        covs = [v for v in U.SES_VARS if F[v].nunique() > 1] + ["t0_year"]
+        r = C.fit_cox(F, "t", "ev", covs[0], covs[1:], cat_ref=refs)
+    sh = r["coefs"].set_index("term")
+    rows = []
+    for v in U.SES_VARS:
+        for lev in U.order_levels(F, v):
+            ev = int(F.loc[F[v].eq(lev), "ev"].sum())
+            row = {"variable": v, "level": lev}
+            if lev == refs.get(v):
+                row.update(HR=1.0, note="reference")
+            elif ev < U.MIN_EV or f"{v}[{lev}]" not in sh.index:
+                row["note"] = f"not shown (< {U.MIN_EV} events)"
+            else:
+                t = sh.loc[f"{v}[{lev}]"]
+                row.update(HR=t["HR"], lo=t["lo"], hi=t["hi"], p=t["p"])
+            rows.append(row)
+    C.show("recur_predictors", "Adjusted HRs for recurrence within 12 months, all adults (Cox)", pd.DataFrame(rows),
+           counts=[], note=f"Also adjusted for index year, diabetes, stones, CKD, immunosuppression, complicated UTI and "
+                           f"prior UTI episodes. Status: {r['status']}.")
+C.part("5 who has a recurrence", p_predictors)
+
+
+def p_proph():
+    """Q-C: prophylaxis agent and breakthrough UTI; who gets prophylaxis after recurrent UTI."""
+    F = ST["F"]
+    W = U.R.recurrence_in_window(D["episodes"], F[["person_id", "E1"]].copy())
+    rec = F.join(W[["q1_group"]]).loc[lambda x: x["q1_group"].eq("recurrent")]
+    pr = D["prophylaxis"].merge(rec[["person_id", "E1"]], on="person_id")
+    pr = pr.loc[(pr["p_start"] > pr["E1"]) & (pr["p_start"] <= pr["E1"] + 730 * U.DAY)].sort_values(["person_id", "p_start"])
+    first = pr.groupby("person_id")["agent"].first()
+    rec = rec.assign(proph=rec["person_id"].map(first).fillna("none"))
+    U.crosstab("proph_who", "Prophylaxis within 2 years among adults with recurrent UTI in the first year (row %)", rec,
+               "proph", ["none"] + U.PROPH_AGENTS,
+               note="Recurrent = >= 2 episodes within 180 days or >= 3 within 365 days of the index UTI (AUA definition).")
+    U.binary_table("culture_recurrent", "Urine culture at the index UTI among adults with recurrent UTI (row %)", rec,
+                   "culture_done", label="culture")
+    P, flow = U.build_proph(D, F)
+    C.show("proph_flow", "Q-C prophylaxis cohort flow (masked)", C.flow_mask(flow), counts=["n", "excluded"])
+    lab = {a: a for a in U.PROPH_AGENTS}
+    P = P.loc[P["arm"].isin(U.PROPH_AGENTS)]
+    rows = []
+    for a in U.PROPH_AGENTS:
+        s = P.loc[P["arm"].eq(a)]
+        rows.append({"agent": a, "n": len(s), "events_ontx": int(s["ev_ontx"].sum()),
+                     "person_years_ontx": float(s["t_ontx"].sum()), "events_itt12": int(s["ev_itt12"].sum()),
+                     "person_years_itt12": float(s["t_itt12"].sum())})
+    R_ = pd.DataFrame(rows)
+    R_["rate_ontx_per_100py"] = 100 * R_["events_ontx"] / R_["person_years_ontx"]
+    R_["rate_itt12_per_100py"] = 100 * R_["events_itt12"] / R_["person_years_itt12"]
+    C.show("proph_rates", "Q-C breakthrough UTI by prophylaxis agent", R_,
+           counts=["n", "events_ontx", "events_itt12"], partitions=[], group_cols=[],
+           deps={"rate_ontx_per_100py": ["events_ontx"], "rate_itt12_per_100py": ["events_itt12"]},
+           note="On treatment = during the prophylaxis period; ITT = 12 months from its start. Breakthrough = a qualifying "
+                "UTI episode starting > 7 days after the prophylaxis start.")
+    covs = [c for c in U.PS_COVS if c not in ("setting", "ep_type", "culture_done", "complicated")]
+    out = []
+    for nm, t, e in (("On treatment", "t_ontx", "ev_ontx"), ("12 months, intention to treat", "t_itt12", "ev_itt12")):
+        for r in U.iptw_cox(P, t, e, covs, levels=U.PROPH_AGENTS, labels=lab):
+            out.append({"analysis": nm, **r})
+    C.show("proph_hr", "Q-C breakthrough UTI HRs vs nitrofurantoin prophylaxis (IPTW Cox)", pd.DataFrame(out), counts=[])
+C.part("6 Q-C prophylaxis", p_proph)
+
+
+def p_kidney():
+    """Q-D: recurrent vs single UTI in the first year and kidney function afterwards."""
+    Kd, flow = U.build_kidney(D, ST["F"])
+    C.show("kid_flow", "Q-D kidney cohort flow (masked)", C.flow_mask(flow), counts=["n", "excluded"])
+    lab = {"S": "Single UTI", "R": "Recurrent UTI"}
+    U.crosstab("kid_groups", "Q-D recurrent vs single UTI in the first year by stratifier (row %)",
+               Kd.assign(g=Kd["arm"].map(lab)), "g", ["Single UTI", "Recurrent UTI"])
+    covs = ["age_t0", "sex", "t0_year", "race_group", "income", "education", "insurance", "smoking", "bmi_cat",
+            "hypertension", "diabetes", "egfr_base_cat", "stones", "immunosuppression", "prior_uti_episodes",
+            "prior_abx_courses", "visits_prior_year"]
+    rows, out = [], []
+    for nm, t, e, msk in (("eGFR < 60 (2 tests >= 90 d) or CKD code; baseline eGFR >= 60, no CKD", "t_ckd", "ev_ckd",
+                           Kd["at_risk_ckd"]),
+                          ("eGFR decline >= 40% from baseline (2 tests >= 90 d)", "t_decline40", "ev_decline40",
+                           pd.Series(True, index=Kd.index))):
+        s = Kd.loc[msk]
+        for a in ("S", "R"):
+            z = s.loc[s["arm"].eq(a)]
+            rows.append({"outcome": nm, "group": lab[a], "n": len(z), "events": int(z[e].sum()),
+                         "person_years": float(z[t].sum())})
+        for r in U.iptw_cox(s, t, e, covs, levels=["S", "R"], labels=lab):
+            out.append({"outcome": nm, **r})
+    R_ = pd.DataFrame(rows)
+    R_["rate_per_1000py"] = 1000 * R_["events"] / R_["person_years"]
+    C.show("kid_rates", "Q-D kidney outcomes by first-year UTI group", R_, counts=["n", "events"], partitions=[],
+           group_cols=[], deps={"rate_per_1000py": ["events"]})
+    C.show("kid_hr", "Q-D HRs, recurrent vs single UTI (IPTW Cox, site strata)", pd.DataFrame(out), counts=[])
+    sl = []
+    for a in ("S", "R"):
+        z = Kd.loc[Kd["arm"].eq(a), "egfr_slope"].dropna()
+        sl.append({"group": lab[a], "n_with_slope": len(z), "slope_p25_p50_p75": C.pctl(z)})
+    import statsmodels.api as sm
+    d = Kd.loc[Kd["egfr_slope"].notna()]
+    note = ""
+    if d["arm"].nunique() == 2 and d["arm"].value_counts().min() >= U.MIN_EV:
+        sw, _ = O.person_weights(d, "arm", ["S", "R"], covs)
+        r = sm.WLS(d["egfr_slope"].values, sm.add_constant(d["arm"].eq("R").astype(float).values), weights=sw.values
+                   ).fit(cov_type="HC0")
+        b, se = r.params[1], r.bse[1]
+        note = f"IPTW mean slope difference, recurrent minus single: {b:.2f} ({b - 1.96 * se:.2f} to {b + 1.96 * se:.2f}) ml/min/1.73 m2 per year"
+    C.show("kid_slope", "Q-D eGFR slope over 5 years after the landmark (ml/min/1.73 m2 per year)", pd.DataFrame(sl),
+           counts=["n_with_slope"], partitions=[], group_cols=[], note=note or "difference not shown (< 21 per group)")
+C.part("7 Q-D kidney function", p_kidney)
+C.end()
+##### END U01 #####

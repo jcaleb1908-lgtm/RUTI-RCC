@@ -15,18 +15,22 @@ BUCKET = ""                                         # <- workspace bucket resour
 # STAGE "blind": F00-F04 in a new run folder (cohorts, Table 1, events in total only).
 # STAGE "models": F05-F10 in the SAME run folder, only after that run's ALL_TABLES.txt is saved in workbench_outputs/
 #   and named in _config.RUN["blind_frozen_output"] (the cells stop otherwise).
-STAGE = "blind"
+# STAGE "uti" (2026-11-28 redesign, kidney cancer dropped): U01 in the LATEST run folder, reusing its F00-F03 state.
+# STAGE "uti_full": F00-F03 then U01 in a NEW run folder (use it if the old run folder is gone).
+STAGE = "uti"
 CELLS = {"blind": ["F00_setup", "F01_inventory", "F02_extract", "F03_phenotypes", "F04_cohorts"],
          "models": ["F05_main", "F06_timevarying", "F07_missing", "F08_modification", "F09_sensitivity", "F10_results"],
          # "final" (DEV1, blind freeze waived): F04 then F05-F10 in the latest run folder, F00-F03 reused
+         "uti": ["U01_uti_study"],
+         "uti_full": ["F00_setup", "F01_inventory", "F02_extract", "F03_phenotypes", "U01_uti_study"],
          "final": ["F04_cohorts", "F05_main", "F06_timevarying", "F07_missing", "F08_modification", "F09_sensitivity",
                    "F10_results"]}[STAGE]
-RUN_CONTROL = {"new_run": STAGE == "blind", "resume_from": None, "run_only": None}   # e.g. resume_from="F03" after a restart
+RUN_CONTROL = {"new_run": STAGE in ("blind", "uti_full"), "resume_from": None, "run_only": None}   # e.g. resume_from="F03" after a restart
 
 P = REPO / "pipeline"
 sys.path.insert(0, str(P))
 # Forget modules from an earlier run in this kernel, so a `git pull` takes effect without a kernel restart.
-for _m in ("aou_core", "_config", "rutirc", "cohort", "analysis", "outcomes"):
+for _m in ("aou_core", "_config", "rutirc", "cohort", "analysis", "outcomes", "uti_study"):
     sys.modules.pop(_m, None)
 import aou_core as C  # noqa: E402
 import _config as _K  # noqa: E402
