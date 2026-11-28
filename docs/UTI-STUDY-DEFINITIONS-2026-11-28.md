@@ -73,3 +73,12 @@ The v2 run (code `f870a3d9bfe0`) finished with no failed part. It is not committ
 3. **Q-B balance.** After weighting, upper UTI stayed imbalanced (|SMD| 0.14 to 0.16; few upper UTIs get nitrofurantoin). v3 adds Q-B HRs in lower UTIs only (IPTW and doubly robust), plus their balance rows.
 4. **Positive controls.** In v2 C. difficile and tendon injury had fewer than 21 events per arm at 90 days, so no HR could be shown. v3 adds 12-month windows.
 5. **Output file.** The notebook cell now saves only the newest U01 section of ALL_TABLES.txt (`U01v3_TABLES.txt`). Earlier runs had appended v1 and F00 to F10 tables to the same file.
+
+## v4 changes (2026-11-28, after the U01 v3 run)
+
+The v3 run (masked file, 55 tables) finished with no failed part. Every table had its Method line, and the v2 cross-table leaks were gone. One new kind of leak was found, so v3 is not committed either.
+
+1. **Group total minus its drugs.** `guide_all` (first-line total) and `abx_all` (nitrofurantoin, fosfomycin, TMP-SMX) were masked separately. When fosfomycin alone was hidden, subtracting the shown drugs from the first-line total gave it back exactly. This happened in many strata, in both all treated adults and uncomplicated cystitis. v4 builds the drug table and the group table as **one** masked table, with partitions n = sum of groups and group = sum of its drugs. The group table is a column slice of that masked result, so both tables hide the same cells (`uti_study.crosstab_drug_and_group`).
+2. **Nested cells inside one table** (e.g. women and uncomplicated cystitis in Table 1) are now checked too, not only against earlier tables.
+3. **Complementary hiding avoids cells already shown elsewhere** (`aou_core.suppress(protect=...)`), because hiding a cell another table shows protects nothing.
+4. **New last table `U01.disclosure_check`.** It lists any cell hidden in one table whose exact persons are shown in an earlier table. It should say "none found".
