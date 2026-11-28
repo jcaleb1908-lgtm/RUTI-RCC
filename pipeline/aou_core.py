@@ -583,6 +583,9 @@ def show(tid, title, df, counts=None, partitions=None, pct=None, group_cols=None
     full = f"{STATE['cell']}.{tid} {title}"
     print(f"\n--- {full} ---")
     foot = footnote(note)
+    method = (STATE.get("explain") or {}).get(str(tid))
+    if method:                          # what the table or model is, what it accounts for, and why it was produced
+        foot = f"Method: {method}\n{foot}"
     if df is None or len(df) == 0:
         print("(no rows)"); print(foot); return None
     if any(re.search(r"person_id|research_id", str(c), re.I) for c in df.columns):
@@ -613,6 +616,11 @@ def show(tid, title, df, counts=None, partitions=None, pct=None, group_cols=None
     print(txt); print(foot, flush=True)
     with open(tdir / "ALL_TABLES.txt", "a") as fh:
         fh.write(f"\n--- {full} ---\n{_fmt(sv).to_string(index=False)}\n{foot}\n")
+    if CFG.get("write_unmasked", True):  # unmasked copy for manual review INSIDE the Workbench only (never download)
+        idir = _run() / "internal_unmasked"; idir.mkdir(parents=True, exist_ok=True)
+        with open(idir / "ALL_TABLES_UNMASKED_WORKBENCH_ONLY.txt", "a") as fh:
+            fh.write(f"\n--- {full} [UNMASKED: Workbench only, do not download or share] ---\n"
+                     f"{df.reset_index(drop=True).to_string(index=False)}\n{foot}\n")
     STATE["tables"].append(fname)
     return sv
 

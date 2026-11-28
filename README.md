@@ -91,6 +91,8 @@ print("Saved:", out, "| tables:", u01.count("\n--- U01."), "| v3 footers:", u01.
 3. The last printed line should show 95 tables and 95 v3 footers. If a line in the cell output says `PART FAILED`, copy the lines around it.
 4. Download `U01v3_TABLES.txt` from the home folder (file browser, right-click → Download) and send it to Claude. Do not share it with anyone else until the disclosure check is done.
 
+Every table now ends with a `Method:` line: what the table or model is, what it accounts for and why it was produced. Each run also writes an **unmasked** copy of every table to `runs/<run>/internal_unmasked/ALL_TABLES_UNMASKED_WORKBENCH_ONLY.txt`, for manual review inside the Workbench. That file never leaves the Workbench: it is not downloaded, not sent to Claude and not committed (All of Us dissemination policy, counts 1–20).
+
 If the run stops because the F03 state is missing, change `STAGE` to `"uti_full"` in `RUN_IN_WORKBENCH.py` (rebuilds F00–F03 first; longer).
 
 ## 3. Decisions (PI, protocol §16)
