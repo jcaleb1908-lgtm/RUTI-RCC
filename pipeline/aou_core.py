@@ -104,6 +104,10 @@ def save_state(df, name, internal=True):
 def load_state(name, internal=True, required=True):
     p = _state_path(name, internal)
     if p.exists():
+        try:  # BigQuery DATE columns are saved as the 'dbdate' extension type; a fresh kernel must register it first
+            import db_dtypes  # noqa: F401
+        except ImportError:
+            pass
         return pd.read_parquet(p)
     if p.with_suffix(".pkl").exists():
         return pd.read_pickle(p.with_suffix(".pkl"))
