@@ -324,7 +324,7 @@ def fig_concordance(tabs, figdir, captions):
     ax.set_yticks(range(len(d))); ax.set_yticklabels(lab, fontsize=6.5); ax.invert_yaxis()
     ax.set_xlim(0, 100); ax.set_xlabel("% of treated index UTIs", fontsize=8)
     ax.legend(fontsize=7, ncol=4, loc="lower center", bbox_to_anchor=(0.5, 1.0), frameon=False)
-    save(fig, figdir, "fig4_concordance_uncomplicated", captions,
+    save(fig, figdir, "fig3_concordance_uncomplicated", captions,
          "Index antibiotic group in uncomplicated cystitis (women 18-64, treated), overall and by stratifier. "
          "First-line = nitrofurantoin, fosfomycin or TMP-SMX. Row percentages; a hidden cell is drawn as 0 and "
          "the row then sums to less than 100%.")
@@ -345,7 +345,7 @@ def fig_trend(tabs, figdir, captions):
     ax.text(2016.2, ax.get_ylim()[1] * 0.99, "FDA 2016-05-12 ", fontsize=7, color=MUTED, va="top", ha="right")
     ax.set_xlabel("Year of the index UTI", fontsize=8); ax.set_ylabel("% of treated index UTIs", fontsize=8)
     ax.legend(fontsize=7, frameon=False); ax.tick_params(labelsize=7)
-    save(fig, figdir, "fig5_trend_uncomplicated", captions,
+    save(fig, figdir, "fig4_trend_uncomplicated", captions,
          "Index antibiotic group by year in uncomplicated cystitis (women 18-64, treated), 2008-2023. Dashed line: "
          "FDA fluoroquinolone safety communication. Masked years have no point.")
 
@@ -429,7 +429,7 @@ def figures(tabs, figdir, captions):
     if t:
         forest(model_rows(t["df"], "PR", "PR_lo", "PR_hi", ["variable"], ["level"]),
                "Non-first-line antibiotic, uncomplicated cystitis", "Adjusted prevalence ratio (95% CI)",
-               "fig6_forest_nonfirstline", figdir, captions,
+               "fig5_forest_nonfirstline", figdir, captions,
                "Adjusted prevalence ratios of a non-first-line antibiotic (fluoroquinolone or beta-lactam) in "
                "uncomplicated cystitis, women 18-64. Modified Poisson, mutually adjusted, with EHR site. Reference "
                "levels omitted.")
@@ -438,19 +438,19 @@ def figures(tabs, figdir, captions):
         d = t["df"]
         d = d.loc[d["outcome"].str.contains("12 months")]
         forest(model_rows(d, "HR", "lo", "hi", ["outcome", "method"], ["comparison"]),
-               "First antibiotic class vs nitrofurantoin/fosfomycin", "Hazard ratio (95% CI)", "fig7_forest_qb",
+               "First antibiotic class vs nitrofurantoin/fosfomycin", "Hazard ratio (95% CI)", "fig6_forest_qb",
                figdir, captions, "Q-B hazard ratios vs nitrofurantoin/fosfomycin: IPTW Cox with site strata and "
                "robust SE, doubly robust, and lower-UTI-only versions.")
     t = tabs.get("U01.recur_predictors")
     if t:
         forest(model_rows(t["df"], "HR", "lo", "hi", ["variable"], ["level"]), "Recurrence within 12 months",
-               "Adjusted hazard ratio (95% CI)", "fig8_forest_recurrence", figdir, captions,
+               "Adjusted hazard ratio (95% CI)", "fig7_forest_recurrence", figdir, captions,
                "Mutually adjusted hazard ratios for recurrence within 12 months of the index UTI (Cox, site "
-               "strata, robust SE). Reference levels omitted.")
+               "strata, robust SE). Each group header names its reference level.")
     t = tabs.get("U01.proph_hr")
     if t:
         forest(model_rows(t["df"], "HR", "lo", "hi", ["analysis"], ["comparison"]), "Prophylaxis vs nitrofurantoin",
-               "Hazard ratio (95% CI)", "fig9_forest_prophylaxis", figdir, captions,
+               "Hazard ratio (95% CI)", "fig8_forest_prophylaxis", figdir, captions,
                "Q-C breakthrough UTI hazard ratios vs nitrofurantoin prophylaxis (IPTW Cox), with doubly robust, "
                "restricted and control-outcome rows.")
 
