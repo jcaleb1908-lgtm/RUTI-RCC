@@ -23,28 +23,35 @@ T1_VARS = ["age_group", "sex", "race_group", "income", "education", "insurance",
 
 
 def table1(tid, title, F, by, levels, labels=None):
-    rows = []
+    rows, cells = [], {}
+    pid = F["person_id"].to_numpy()
     for v in T1_VARS:
         if v not in F:
             continue
         s = F[v].map({True: "Yes", False: "No"}) if F[v].dtype == bool else F[v].astype(str)
         for lev in U.order_levels(F.assign(**{v: s}), v):
-            r = {"variable": v, "level": lev, "n_all": int(s.eq(lev).sum())}
+            m = s.eq(lev).to_numpy()
+            i = len(rows)
+            r = {"variable": v, "level": lev, "n_all": int(m.sum())}
+            cells[(i, "n_all")] = pid[m]
             for g in levels:
-                r[f"n_{U.slug(labels.get(g, g) if labels else g)}"] = int((s.eq(lev) & F[by].eq(g)).sum())
+                nc = f"n_{U.slug(labels.get(g, g) if labels else g)}"
+                mg = m & F[by].eq(g).to_numpy()
+                r[nc] = int(mg.sum())
+                cells[(i, nc)] = pid[mg]
             rows.append(r)
     T = pd.DataFrame(rows)
     cnt = [c for c in T.columns if c.startswith("n_")]
-    for v in ("age_t0",):
-        r = {"variable": "age (p25 / p50 / p75)", "level": C.pctl(F[v])}
-        rows.append(r)
-    T = pd.concat([T, pd.DataFrame(rows[-1:])], ignore_index=True)
-    return C.show(tid, title, T, counts=cnt, partitions=[tuple(cnt)], group_cols=["variable"], max_rows=200)
+    T = pd.concat([T, pd.DataFrame([{"variable": "age (p25 / p50 / p75)", "level": C.pctl(F["age_t0"])}])],
+                  ignore_index=True)
+    return U.nested_show(tid, title, T, cells, counts=cnt, partitions=[tuple(cnt)], group_cols=["variable"],
+                         max_rows=200)
 
 
 # =============================================================================
 def p_cohort():
     """Incident UTI cohort, flow, Table 1 by index antibiotic group."""
+    U.nest_reset()
     F, flow = U.build_base(D, S)
     ST["F"] = F
     C.save_state(F, "uti_cohort")
@@ -198,14 +205,28 @@ def p_cer():
         for dr, meth in ((False, "IPTW"), (True, "IPTW + covariates (doubly robust)")):
             for r in U.iptw_cox(G, t, e, covs, dr=dr):
                 out.append({"outcome": nm, "method": meth, **r})
+    # lower UTI only: v2 weights left upper UTI imbalanced (|SMD| 0.14-0.16; nitrofurantoin is not a pyelonephritis
+    # drug, so few upper UTIs are in that arm)
+    Gl = G.loc[G["ep_type"].astype(str).eq("lower")]
+    cl = [c for c in covs if c != "ep_type"]
+    for nm, t, e in (("Recurrence within 12 months (primary)", "t_recur", "ev_recur"),
+                     ("Pyelonephritis within 12 months", "t_pyelo", "ev_pyelo")):
+        for dr, meth in ((False, "IPTW, lower UTI only"), (True, "IPTW + covariates (doubly robust), lower UTI only")):
+            for r in U.iptw_cox(Gl, t, e, cl, dr=dr):
+                out.append({"outcome": nm, "method": meth, **r})
     C.show("cer_hr", "Q-B hazard ratios vs nitrofurantoin/fosfomycin (IPTW Cox, site strata, robust SE)",
            pd.DataFrame(out), counts=[])
     C.show("cer_balance", "Q-B covariate balance of the IPTW (standardized mean differences)",
-           pd.DataFrame(U.balance_rows(G, covs, U.ARMS, lab)), counts=[],
+           pd.DataFrame(U.balance_rows(G, covs, U.ARMS, lab)
+                        + [{**r, "comparison": r["comparison"] + " (lower UTI only)"}
+                           for r in U.balance_rows(Gl, cl, U.ARMS, lab) if "comparison" in r and " vs " in str(r["comparison"])]),
+           counts=[],
            note="Target: |SMD| <= 0.1 after weighting for every design term.")
     out = []
     for key, nm, days, role in (("CDIFF", "C. difficile infection within 90 days", 90, "positive control"),
+                                ("CDIFF", "C. difficile infection within 12 months", 365, "positive control"),
                                 ("TENDON", "tendon rupture or tendinitis within 90 days", 90, "positive control"),
+                                ("TENDON", "tendon rupture or tendinitis within 12 months", 365, "positive control"),
                                 ("CATARACT", "cataract diagnosis within 12 months", 365, "negative control")):
         t, e, prior = U.event_after(ST["ctrl"][key], G, "T0", days, prior_days=None if key == "CATARACT" else 90)
         s_ = G.assign(t_c=t, ev_c=e).loc[~prior]
@@ -261,8 +282,22 @@ def p_predictors():
     F["prior_uti_episodes"] = np.log1p(pd.to_numeric(F["prior_uti_episodes"], errors="coerce").fillna(0))
 
     def fit(cv):
+        """Same Cox estimator as Q-B (pipeline/analysis.py; EHR-site strata, robust SE). v2 used statsmodels PHReg
+        here, which did not converge on the real cohort (every term 'not estimable')."""
         try:
-            return C.fit_cox(F, "t", "ev", cv[0], cv[1:], cat_ref=refs)
+            X, names = C.design(F, cv, cat_ref=refs)
+            X, _ = U.A.drop_constant(X)
+            X, _ = U.A.drop_collinear(X)
+            f = U.O.cox_fit(F, [X], strata=K.ANALYSIS["site_stratum"], time="t", event="ev")
+            b, se = np.asarray(f["beta"], float), np.asarray(f["se"], float)
+            bad = [n for i, n in enumerate(X.columns) if not (np.isfinite(b[i]) and np.isfinite(se[i]))
+                   or abs(b[i]) > C.DIVERGENT_LOG]
+            sheet = pd.DataFrame({"term": list(X.columns), "HR": np.exp(b), "lo": np.exp(b - 1.96 * se),
+                                  "hi": np.exp(b + 1.96 * se),
+                                  "p": [2 * (1 - U._ncdf(abs(z))) if np.isfinite(z) else np.nan for z in b / se],
+                                  "divergent": [n in bad for n in X.columns]})
+            return {"coefs": sheet, "divergent_terms": bad,
+                    "status": "not_estimable:divergent_coefficient" if bad else "estimated"}
         except Exception as ex:
             print("recurrence model failed:", type(ex).__name__, ex)
             return None
@@ -299,7 +334,8 @@ def p_predictors():
                     row.update(HR=t["HR"], lo=t["lo"], hi=t["hi"], p=t["p"])
             rows.append(row)
     C.show("recur_predictors", "Adjusted HRs for recurrence within 12 months, all adults (Cox)", pd.DataFrame(rows),
-           counts=[], note=f"Covariates: {', '.join(covs)} (prior UTI episodes as log(1 + n)). Status: {r['status']}.")
+           counts=[], note=f"Covariates: {', '.join(covs)} (prior UTI episodes as log(1 + n)); EHR-site strata, robust SE. "
+                     f"Status: {r['status']}.")
 C.part("5 who has a recurrence", p_predictors)
 
 

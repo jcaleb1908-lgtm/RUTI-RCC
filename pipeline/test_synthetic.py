@@ -633,6 +633,36 @@ def test_uti_end_to_end():
     check("U01: trend years are index-UTI years (2008-2023)", tr["level"].astype(int).between(2008, 2023).all())
     pf = pd.read_csv(run / "tables" / "U01_cer_flow.csv", dtype=str)
     check("U01: Q-B flow has no small exclusion that the arm totals would reveal", len(pf) == 2)
+    # cross-table subtraction (U01 v2 output, 2026-11-28): a nested table's cell minus the parent's must not be 1-20
+    pairs = [("guide_all", "guide_uncomp"), ("guide_all", "guide_uncomp65"), ("guide_all", "guide_men"),
+             ("abx_all", "abx_uncomp"), ("culture", "culture_uncomp"), ("culture", "culture_recurrent"),
+             ("guide_all", "cer_arms"), ("abx_all", "cer_arms"), ("trend_all", "trend_uncomp"), ("table1", "cer_table1")]
+    sub = []
+    for a, b in pairs:
+        fa, fb = run / "tables" / f"U01_{a}.csv", run / "tables" / f"U01_{b}.csv"
+        if not (fa.exists() and fb.exists()):
+            continue
+        A_, B_ = pd.read_csv(fa, dtype=str), pd.read_csv(fb, dtype=str)
+        key = [k for k in ("stratifier", "variable", "level") if k in A_.columns and k in B_.columns]
+        M_ = A_.merge(B_, on=key, suffixes=("_a", "_b"))
+        for c in [c for c in A_.columns if (c == "n" or c.startswith("n_")) and c in B_.columns]:
+            x, y = pd.to_numeric(M_[c + "_a"], errors="coerce"), pd.to_numeric(M_[c + "_b"], errors="coerce")
+            if ((x - y).between(1, 20)).any():
+                sub.append(f"{a}-{b}:{c}")
+    check("disclosure: no nested U01 table differs from its parent by 1-20 in a shown cell", not sub, ", ".join(sub))
+    rp = pd.read_csv(run / "tables" / "U01_recur_predictors.csv")
+    check("U01: recurrence predictors estimated (v2 had every term 'not estimable')", rp["HR"].notna().sum() > 3)
+    ch = pd.read_csv(run / "tables" / "U01_cer_hr.csv")
+    check("U01: Q-B lower-UTI-only HRs present", ch["method"].astype(str).str.contains("lower UTI only").any())
+    U.nest_reset()
+    ids = np.arange(1000, 1060)
+    U.nested_show("guard_a", "guard test parent", pd.DataFrame([{"g": "x", "n": 60}]), {(0, "n"): ids}, counts=["n"])
+    sv = U.nested_show("guard_b", "guard test child", pd.DataFrame([{"g": "x", "n": 45}]), {(0, "n"): ids[:45]},
+                       counts=["n"])
+    check("disclosure: the cross-table guard hides a cell 15 persons smaller than a nested cell", sv.at[0, "n"] == "<=20")
+    sv = U.nested_show("guard_c", "guard test child 2", pd.DataFrame([{"g": "x", "n": 30}]), {(0, "n"): ids[:30]},
+                       counts=["n"])
+    check("disclosure: the guard keeps a cell 30 persons smaller", str(sv.at[0, "n"]) == "30")
 
 
 if __name__ == "__main__":

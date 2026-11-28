@@ -38,7 +38,7 @@ SPEC = dict(
     egfr_years=5,               # Q-D slope window after T0
     fq_warning_date="2016-05-12",   # FDA Drug Safety Communication on fluoroquinolones
     site_min_n=300,             # Q-A models: EHR sites with fewer people (or < 21 events / non-events) are pooled
-    version="UTI-ABX-2026.11.28-v2",
+    version="UTI-ABX-2026.11.28-v3",
 )
 MIN_EV = K.ANALYSIS["min_events_per_arm"]
 CUTOFF = pd.Timestamp(K.FOLLOWUP_CUTOFF)
@@ -282,20 +282,67 @@ def strata_rows(F, fn, strata=STRATA):
     return pd.DataFrame(rows)
 
 
+# Cross-table subtraction guard. Every count cell shown by crosstab() or nested_show() is kept as the set of person
+# ids it counts. A new cell whose persons are a subset or superset of a cell already shown, differing by 1..20 persons,
+# is hidden (with its complementary cells), because subtracting the two would give a count 1..20 (e.g. Salvadoran
+# first-line in all adults minus in uncomplicated cystitis). nest_reset() starts a new set for each run of U01.
+NEST = {}
+
+
+def nest_reset():
+    NEST.clear()
+
+
+def _nest_conflict(ids):
+    s, hm = len(ids), C.hide_max()
+    if s == 0:
+        return False
+    for s2 in range(max(1, s - hm), s + hm + 1):
+        if s2 == s:
+            continue
+        for other in NEST.get(s2, ()):
+            small, big = (ids, other) if s < s2 else (other, ids)
+            if np.isin(small, big, assume_unique=True).all():
+                return True
+    return False
+
+
+def nested_show(tid, title, T, cells, **kw):
+    """C.show with the cross-table guard. cells: {(row index, count column): person ids}."""
+    T = T.reset_index(drop=True)
+    cells = {k: np.unique(np.asarray(v)) for k, v in cells.items()}
+    force = [k for k, ids in cells.items() if _nest_conflict(ids)]
+    sv = C.show(tid, title, T, force=force, **kw)
+    if sv is not None:
+        for (i, c), ids in cells.items():
+            if len(ids) and str(sv.at[i, c]) != "<=20":
+                NEST.setdefault(len(ids), []).append(ids)
+    return sv
+
+
 def crosstab(tid, title, F, col, cats, note=None, strata=STRATA):
     """Counts and row percentages of an exhaustive category column, by every stratifier."""
     ncols = [f"n_{slug(c)}" for c in cats]
-
-    def fn(s):
-        r = {"n": len(s)}
-        for c, nc in zip(cats, ncols):
-            r[nc] = int(s[col].eq(c).sum())
-        for c, nc in zip(cats, ncols):
-            r["pct_" + nc[2:]] = 100.0 * r[nc] / len(s) if len(s) else np.nan
-        return r
-    T = strata_rows(F, fn, strata)
-    return C.show(tid, title, T, counts=["n"] + ncols, partitions=[tuple(["n"] + ncols)], group_cols=["stratifier"],
-                  deps={"pct_" + nc[2:]: [nc, "n"] for nc in ncols}, note=note, max_rows=120)
+    pid = F["person_id"].to_numpy()
+    cells, rows = {}, []
+    for sname, var in strata:
+        levs = [("All", np.ones(len(F), bool))] if var is None else \
+            [(lev, F[var].astype(str).eq(lev).to_numpy()) for lev in order_levels(F, var)]
+        for lev, m in levs:
+            i = len(rows)
+            r = {"stratifier": sname, "level": lev, "n": int(m.sum())}
+            cells[(i, "n")] = pid[m]
+            for c, nc in zip(cats, ncols):
+                mc = m & F[col].eq(c).to_numpy()
+                r[nc] = int(mc.sum())
+                cells[(i, nc)] = pid[mc]
+            for nc in ncols:
+                r["pct_" + nc[2:]] = 100.0 * r[nc] / r["n"] if r["n"] else np.nan
+            rows.append(r)
+    T = pd.DataFrame(rows)
+    return nested_show(tid, title, T, cells, counts=["n"] + ncols, partitions=[tuple(["n"] + ncols)],
+                       group_cols=["stratifier"], deps={"pct_" + nc[2:]: [nc, "n"] for nc in ncols}, note=note,
+                       max_rows=120)
 
 
 def binary_table(tid, title, F, flag, note=None, strata=STRATA, label="yes"):

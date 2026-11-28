@@ -63,3 +63,13 @@ The first run (code `ef5eafb80530`) was read in the cloud project and not commit
 | Controls. Q-A: FDA communication = positive control; `its_placebo` = placebo date 2012-05-12 (negative). Q-B `cer_controls`: C. difficile and tendon injury within 90 d (positive), cataract within 12 months (negative). Q-C: cataract (negative), C. difficile (positive) in `proph_hr`. Q-D `kid_controls`: cataract after the landmark (negative outcome), diabetes → eGFR < 60 or CKD (positive exposure) | a positive control shows the design can find a known effect; a negative control shows bias where no effect is expected |
 | Control codes: C. difficile ICD-10 A04.7x, ICD-9 008.45; tendon rupture or tendinitis ICD-10 M66.2–M66.9, M76.6x, ICD-9 727.6x, 726.71; every code must also pass a name check, and U01 prints each resolved name for review. Cataract = the existing NCO set | |
 | `kid_other_labs`: share of the Q-D cohort with a cystatin C or urine albumin/creatinine test (LOINC by name) | creatinine eGFR (CKD-EPI 2021) stays the main measure; these tell whether a cystatin C eGFR or an albuminuria outcome is possible |
+
+## v3 changes (2026-11-28, after the U01 v2 run)
+
+The v2 run (code `f870a3d9bfe0`) finished with no failed part. It is not committed, for one disclosure reason and two analysis reasons.
+
+1. **Cross-table subtraction.** Some cells in a nested table (uncomplicated cystitis, or the Q-B cohort) were 1 to 20 persons smaller than the same cell in the parent table (all treated adults). Subtracting the two gave a count of 1 to 20, mostly in small Hispanic-origin groups and once for Non-Hispanic Asian participants. v3 keeps every shown count cell of `crosstab()` and `table1()` as the set of persons it counts (inside the Workbench only). A new cell is hidden, along with its complementary cells, when its persons are a subset or superset of a cell already shown and the two differ by 1 to 20 (`uti_study.nested_show`, `aou_core.suppress(force=...)`). The test checks this on the synthetic CDR.
+2. **Recurrence predictors.** In v2 every term was "not estimable": statsmodels PHReg did not converge on the real cohort. v3 uses the same Cox code as Q-B (`analysis.cox`), with EHR-site strata and robust SE.
+3. **Q-B balance.** After weighting, upper UTI stayed imbalanced (|SMD| 0.14 to 0.16; few upper UTIs get nitrofurantoin). v3 adds Q-B HRs in lower UTIs only (IPTW and doubly robust), plus their balance rows.
+4. **Positive controls.** In v2 C. difficile and tendon injury had fewer than 21 events per arm at 90 days, so no HR could be shown. v3 adds 12-month windows.
+5. **Output file.** The notebook cell now saves only the newest U01 section of ALL_TABLES.txt (`U01v3_TABLES.txt`). Earlier runs had appended v1 and F00 to F10 tables to the same file.
