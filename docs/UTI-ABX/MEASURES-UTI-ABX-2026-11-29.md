@@ -25,4 +25,4 @@ description: Stage 4 (STUDY-LIFECYCLE) variable document for UTI-ABX paper 1; th
 | Sensitivity | years_t0_to_enrollment | S6 |
 
 ## New for UTI-ABX (not in the RUTI-RCC protocol)
-uncomplicated_cystitis, uncomplicated_women_65plus, pregnancy_code, nonfirst_line, guideline_group, hisp_origin groups beyond Puerto Rican, ehr_site pooling. Each passes the F00 name check and its resolved names are printed in the U01 output before the confirmatory run.
+uncomplicated_cystitis, uncomplicated_women_65plus, pregnancy_code, nonfirst_line, guideline_group, hisp_origin groups beyond Puerto Rican, ehr_site pooling. Each passed the F00 name check; the resolved names are printed in the U01 v4 output.

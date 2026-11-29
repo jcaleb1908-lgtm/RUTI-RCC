@@ -45,7 +45,7 @@ US work on UTI antibiotic choice comes from commercially insured claims (MarketS
 - Tier: **Controlled**
 - Why: unshifted dates (the FDA 2016 interrupted time series needs real calendar dates) and Hispanic origin subgroups including Puerto Rico residents; the RUTI-RCC workspace is already Controlled Tier.
 - Controlled Tier needs: unshifted dates; no genomics; zip3 deprivation not planned.
-- CDR: **C2025Q4R6** (v9, data through 2025-01-01), the CDR of the existing workspace `wb-silky-artichoke-2408`. A newer CDR, if released before the confirmatory run, is the PI's decision (AL11).
+- CDR: **C2025Q4R6** (v9, data through 2025-01-01), the CDR of the existing workspace `wb-silky-artichoke-2408`. A newer CDR would mean a new analysis, the PI's decision (AL11).
 
 ## 7. Limitations that apply
 AL1 (volunteer cohort), AL2 (partial EHR capture of prescriptions), AL3 and AL4 (survey SES at enrollment, often after the UTI), AL5 (index before enrollment), AL6 (one year look-back), AL7 (site differences), AL9 (UTI phenotype), AL10 (ICD-9 era), AL11 (CDR version), AL12 (derivable counts). Each is a candidate L# in `EXPECTED-LIMITATIONS-UTI-ABX-2026-11-29.md`.

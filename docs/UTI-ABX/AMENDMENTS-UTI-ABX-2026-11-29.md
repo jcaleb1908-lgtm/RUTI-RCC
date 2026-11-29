@@ -9,8 +9,8 @@ Prespecification stamp: the commit SHA of the PI-signed `PROTOCOL-UTI-ABX-<date>
 
 | # | Date | Artifact and section | Was | Now | Why | Estimate visible when made? | Stage | PI approval | Commit |
 |---|---|---|---|---|---|---|---|---|---|
-| DEV0 | 2026-11-29 | Whole study (STUDY-LIFECYCLE order) | Protocol signed before any code or run | U01 code written and run four times (v1–v4, 2026-11-28) before this protocol; v1–v3 masked outputs were read in the project to fix disclosure problems; none committed | PI decision on 2026-11-28 (via Jonathan): no blinding, no staged gate, one run with every table | **Yes**: exploratory Q-A, Q-B, Q-C and Q-D estimates from v1–v3 were seen | before stage 4 | Dra. Yaritza Inostroza-Nieves, 2026-11-28, reported by Jonathan | this commit |
+| DEV0 | 2026-11-29 | Whole study (STUDY-LIFECYCLE order) | Protocol signed before any code or run | U01 code written and run four times (v1–v4, 2026-11-28) before this protocol. v1–v3 masked outputs were read to fix disclosure problems and not committed; v4 is the final analysis (committed, PR #17). The protocol records v4 as run | PI decision on 2026-11-28 (via Jonathan): no blinding, no staged gate, one run with every table | **Yes**: exploratory Q-A, Q-B, Q-C and Q-D estimates from v1–v3 were seen | before stage 4 | Dra. Yaritza Inostroza-Nieves, 2026-11-28, reported by Jonathan | this commit |
 
 ## Consequences for reporting
-- The manuscript says that exploratory runs preceded the protocol and that the protocol fixed the primary analysis before the confirmatory run (U01 v5).
-- Results from v1–v4 are never reported; only the confirmatory run's committed masked output is.
+- The manuscript says the analysis was specified and run before this protocol was written (no blinding, PI decision), and that the protocol records it as run.
+- Only U01 v4 numbers are reported. v1–v3 are never reported.

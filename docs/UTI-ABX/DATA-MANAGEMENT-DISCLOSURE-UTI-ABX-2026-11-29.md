@@ -5,6 +5,8 @@ description: Where UTI-ABX data, code and outputs live, who sees what, and the d
 
 # DATA MANAGEMENT AND DISCLOSURE PLAN — UTI-ABX
 
+> **Covers both papers:** UTI-ABX (paper 1) and UTI-CER (paper 2) use the same run, outputs and rules.
+
 > No counts and no participant data in this file. Rules come from the All of Us Data User Code of Conduct (DUCC), the Data and Statistics Dissemination Policy (DSDP) and BRAIN `projects/all-of-us/WORKBENCH-2.0-GUIDE.md` §7. The policy threshold (no count 1–20, shown or derivable) is to be rechecked on the program's policy page before submission; date of check: ____.
 
 ## 1. Where things live

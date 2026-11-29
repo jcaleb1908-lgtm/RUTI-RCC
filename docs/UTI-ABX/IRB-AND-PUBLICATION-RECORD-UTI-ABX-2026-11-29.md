@@ -5,6 +5,8 @@ description: Stage 5 IRB fields and the All of Us publication requirements (2-we
 
 # IRB AND PUBLICATION RECORD — UTI-ABX
 
+> **Covers both papers:** UTI-ABX (paper 1) and UTI-CER (paper 2) use the same run, outputs and rules.
+
 > Stage 5. Claude produces no IRB document; the IRB bundle stays with the team. No counts.
 
 ## 1. IRB (to fill from Jonathan's answer)
