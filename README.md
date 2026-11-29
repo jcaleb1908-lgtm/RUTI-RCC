@@ -8,6 +8,8 @@
 
 **Redesign 2026-11-28 (PI and group meeting): kidney cancer dropped; the study is now UTI, recurrence and antibiotics.** One cell, `pipeline/U01_uti_study.py` (definitions in `pipeline/uti_study.py` and [`docs/UTI-STUDY-DEFINITIONS-2026-11-28.md`](docs/UTI-STUDY-DEFINITIONS-2026-11-28.md)), builds the incident-UTI cohort and every table in one run from the saved F02/F03 state: who gets which antibiotic and a urine culture vs the guidelines (Q-A), which first antibiotic leads to less failure and recurrence (Q-B), prophylaxis agents and breakthrough UTI (Q-C), recurrent UTI and kidney function (Q-D), and who has a recurrence, each overall and by sex, race and ethnicity, Hispanic origin, age, income, education and insurance. No blinding or staged gate (PI decision); every estimate is exploratory. Run it with `STAGE = "uti"` in `RUN_IN_WORKBENCH.py` (reuses the latest run folder) or `STAGE = "uti_full"` (new run folder, F00–F03 first).
 
+**UTI-ABX documents (2026-11-29).** The study lifecycle set for paper 1 (who gets which antibiotic) is in [`docs/UTI-ABX/`](docs/UTI-ABX/README.md): concept, literature review, limitations, protocol v0.1 (PI signature pending), measures, analysis map, DAG, data and disclosure plan, IRB and publication record, amendments (DEV0) and run log.
+
 This README is the only notes file: facts, decisions (D#), open items (O#) and limitations (L#).
 
 ---
