@@ -1,0 +1,33 @@
+variable,role,source_domain_table,concept_roots_by_name,window_vs_index,coding,survey_skip_handling,missing_handling,absence_of_record_means,tier,source
+uti_episode,population,condition_occurrence,_config UTI_LOWER (N30.00-N30.91 O23.1* O86.22; 595.0 595.89 595.9) + UTI_UPPER (N10 N12 N13.6 N15.1 O23.0* O86.21; 590.1x 590.2 590.80 590.9) + UTI_UNSPEC (N39.0 O23.4* O86.20 O86.29; 599.0),episode = 31-day fixed window from first code,qualifying if + urinary-active antibiotic within +/-3 d or + urine culture within +/-7 d,na,na,no recorded UTI at a participating site,Controlled,RUTI-RCC F03
+index_uti_E1,population,derived,uti_episode,first qualifying episode 2008-01-01 to 2023-12-31 with no UTI episode in prior 365 d,date,na,na,na,Controlled,uti_study.build_base
+ep_type,population,condition_occurrence,UTI_UPPER set vs the rest (N39.0 counts as lower; RUTI-RCC D9),index episode,lower / upper,na,na,lower,Controlled,RUTI-RCC D9
+setting,group (adjuster),visit_occurrence,visit concept of the index antibiotic course,course start,outpatient / emergency / inpatient,na,"no visit linked -> 'outpatient' (check F00)",na,Controlled,uti_study._index_treatment
+index_abx,outcome,drug_exposure,RxNorm ingredients by class (RUTI-RCC App. A.3): nitrofurantoin; fosfomycin; TMP-SMX; ciprofloxacin levofloxacin ofloxacin moxifloxacin; penicillins; cephalosporins; carbapenems aztreonam; other,course start within +/-3 d of E1 (7-day merge),one class / two or more classes,na,no course -> excluded (culture-only),no recorded prescription; may have been prescribed elsewhere (L2),Controlled,uti_study._index_treatment
+guideline_group,outcome,derived,index_abx,as index_abx,First-line (nitrofurantoin fosfomycin TMP-SMX) / Fluoroquinolone / Beta-lactam / Other or several (IDSA/ESCMID PMID 21292654),na,na,na,Controlled,uti_study
+nonfirst_line,outcome (primary),derived,guideline_group,as index_abx,1 = fluoroquinolone or beta-lactam; 0 = first-line; other or several left out,na,na,na,Controlled,U01 or_nonfirst
+culture_done,outcome,measurement; procedure_occurrence,urine culture LOINC and SNOMED/CPT (RUTI-RCC 5.3; O14),+/-7 d of a UTI code in the index episode,yes / no,na,na,no recorded culture (lab done outside not seen),Controlled,RUTI-RCC F03
+uncomplicated_cystitis,population (primary),derived,sex age ep_type setting complicating factors,index,women 18-64 lower outpatient/ED none of the factors,na,na,factor not recorded = absent (M43: 'no recorded evidence'),Controlled,uti_study.build_base
+uncomplicated_women_65plus,population,derived,as above,index,women >=65 otherwise uncomplicated,na,na,as above,Controlled,uti_study.build_base
+pregnancy_code,complicating factor,condition_occurrence,ICD-10 O23.* O86.2*,+/-30 d,yes / no,na,na,no UTI-in-pregnancy code (pregnancy itself not identified; L9),Controlled,uti_study._pregnancy_near
+catheter,complicating factor,condition_occurrence,Z93.5* V44.5* (any one); Z96.0 Z46.6 T83.51* V53.6 996.64 (repeat 90 d apart),before or at index,yes / no,na,na,no recorded evidence,Controlled,_config CATHETER_*
+neuro_bladder,complicating factor,condition_occurrence,N31* 596.54 344.61,before or at index,yes / no,na,na,no recorded evidence,Controlled,_config
+congenital_uro,complicating factor,condition_occurrence,Q60* Q62* Q63* Q64* Q61.4 Q61.5 Q61.8 Q61.9 (+ ICD-9 in _config),before or at index,yes / no,na,na,no recorded evidence,Controlled,_config
+kidney_tx,complicating factor,condition_occurrence,Z94.0 T86.1* V42.0 996.81,before or at index,yes / no,na,na,no recorded evidence,Controlled,_config
+stones,complicating factor,condition_occurrence,N20* Z87.442 592* V13.01,before or at index,yes / no,na,na,no recorded evidence,Controlled,_config
+immunosuppression,complicating factor,drug_exposure; condition,ATC L04 + immunosuppressant conditions (RUTI-RCC A.5),before index (RUTI-RCC rule),yes / no,na,na,no recorded evidence,Controlled,_config
+esrd,exclusion,condition; procedure,ESRD dialysis kidney transplant (RUTI-RCC 4),before index,excluded if present,na,na,no recorded evidence,Controlled,RUTI-RCC F03
+sex,group,person,gender/sex at birth concept,fixed,Female / Male (other or missing excluded),na,excluded (flow step),na,Controlled,uti_study.build_base
+age_group,group,person (birth year only),year_of_birth,at index,18-44 (ref) / 45-64 / 65+,na,none,na,Controlled,uti_study
+race_group,group,survey The Basics,race and ethnicity answers via printed crosswalk (Hispanic first; M10),enrollment,NH White (ref) / NH Black / Hispanic / any other group >=500 alone / Other race / Not answered,skip prefer-not don't-know = Not answered (kept),kept as level,na,Controlled,uti_study._race_group
+hisp_origin,group,survey The Basics (Hispanic subgroup item),answer names: Puerto Rican Mexican (ref) Dominican Cuban Salvadoran Colombian Spanish Ecuadorian Honduran,enrollment,one origin / more than one / other or not stated; Hispanic participants only,kept as 'Other or not stated',kept,na,Controlled,uti_study._hisp_origin
+income,group,survey The Basics,household income,enrollment,<25k / 25-50k / 50-100k / 100-200k (ref) / >=200k / Not answered,kept as Not answered,kept,na,Controlled,RUTI-RCC O10
+education,group,survey The Basics,highest grade,enrollment,< high school / high school or GED / some college / college graduate (ref) / advanced degree / Not answered,kept,kept,na,Controlled,RUTI-RCC O10
+insurance,group,survey The Basics,insurance type,enrollment,Private (ref) / Medicaid / Medicare / Military or VA / Other / None / Not answered,kept,kept,na,Controlled,RUTI-RCC
+t0_year,adjuster,derived,index date,index,linear year (M26),na,na,na,Controlled,uti_study
+ehr_site,adjuster,src_id of the last EHR visit before index,EHR site #,before index,fixed effect; sites <300 people or <21 events/non-events pooled,na,na,na,Controlled,uti_study.site_group
+pcn_allergy,adjuster (A10),condition_occurrence,Z88.0,before index,yes / no,na,na,no recorded allergy (under-coded; L11),Controlled,_config PCN_ALLERGY
+diabetes,adjuster (A10),condition; drug,RUTI-RCC 9.4,before index,yes / no,na,na,no recorded evidence,Controlled,RUTI-RCC
+ckd_egfr,adjuster (A10); Beers,measurement (creatinine LOINC 2160-0 38483-4),CKD-EPI 2021 eGFR,latest in 2 years before index,>=60 / 30-59 / <30 / missing,na,missing kept as level,no test in 2 years,Controlled,RUTI-RCC F03
+prior_abx_courses,adjuster (A10),drug_exposure,any study class,365 d before index,count; log(1+x),na,0,no recorded course,Controlled,RUTI-RCC
+years_t0_to_enrollment,sensitivity (S6),derived,enrollment date,index,years (negative = index after enrollment),na,na,na,Controlled,uti_study.build_base

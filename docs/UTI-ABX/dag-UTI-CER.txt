@@ -1,0 +1,30 @@
+# DAG for UTI-CER paper 2 (dagitty syntax), 2026-11-29.
+# Exposure: first antibiotic class. Outcome: recurrence within 12 months. Adjustment set = PS_COVS (U01 v4) + EHR site stratum.
+# Unmeasured: Resistance (susceptibility), Symptoms/Severity beyond codes, OutsideCare.
+dag {
+  FirstClass [exposure]
+  Recurrence [outcome]
+  Resistance [latent]
+  OutsideCare [latent]
+  Age -> FirstClass ; Age -> Recurrence
+  Sex -> FirstClass ; Sex -> Recurrence
+  RaceEthnicity -> FirstClass ; RaceEthnicity -> Recurrence
+  SES -> FirstClass ; SES -> Recurrence ; SES -> Resistance
+  Insurance -> FirstClass ; Insurance -> Recurrence
+  IndexYear -> FirstClass
+  Setting -> FirstClass ; Setting -> Recurrence
+  UTIType -> FirstClass ; UTIType -> Recurrence
+  Complicated -> FirstClass ; Complicated -> Recurrence
+  PriorUTI -> FirstClass ; PriorUTI -> Recurrence ; PriorUTI -> Resistance
+  PriorAbx -> FirstClass ; PriorAbx -> Resistance
+  CKD_eGFR -> FirstClass ; CKD_eGFR -> Recurrence
+  Diabetes -> Recurrence ; Diabetes -> FirstClass
+  Stones -> Recurrence ; Stones -> FirstClass
+  Immunosuppression -> Recurrence ; Immunosuppression -> FirstClass
+  PcnAllergy -> FirstClass
+  Culture -> FirstClass
+  EHRSite -> FirstClass ; EHRSite -> Recurrence ; EHRSite -> OutsideCare
+  Resistance -> FirstClass ; Resistance -> Recurrence
+  OutsideCare -> Recurrence
+  FirstClass -> Recurrence
+}
