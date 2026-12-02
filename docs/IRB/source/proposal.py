@@ -14,9 +14,8 @@ KEY = [
     ["Short Title", "AOU UTI Antibiotic Study"],
     ["Institution", "San Juan Bautista School of Medicine"],
     ["Principal Investigator", "Yaritza Inostroza-Nieves, PhD, Department of Biochemistry and Pharmacology"],
-    ["Co-Investigators", "Valeria Román; Jonathan Barreto; [[additional co-investigators, or delete]]"],
-    ["Planned Manuscripts", "Manuscript 1 (Aim 1): who receives which antibiotic for UTI, compared with guidelines. Manuscript 2 (Aims 2 and 3): first antibiotic and prophylaxis versus failure and recurrence; who has a recurrence"],
-    ["Target Journals", "[[To be selected; candidates: Open Forum Infectious Diseases; Antimicrobial Stewardship & Healthcare Epidemiology]]"],
+    ["Co-Investigators", "Valeria Román, MS3; Jonathan Barreto, MS3"],
+    ["Target Journals", "Not yet selected. Candidates: Open Forum Infectious Diseases; Pharmacoepidemiology and Drug Safety; Puerto Rico Health Sciences Journal"],
     ["Design", "Retrospective cohort secondary analysis, de-identified EHR and survey data"],
     ["Data Source", "All of Us Research Program Researcher Workbench (Controlled Tier, CDR v9 C2025Q4R6)"],
     ["Population", "Adults (≥18 years) treated with an antibiotic for a first qualifying UTI, 2008–2023"],
@@ -29,12 +28,12 @@ BODY = """
 Urinary tract infection (UTI) is one of the most common bacterial infections in adults and a leading reason for outpatient antibiotic prescribing in the United States. National guidelines recommend nitrofurantoin, fosfomycin or trimethoprim-sulfamethoxazole as first-line treatment for acute uncomplicated cystitis, and reserve fluoroquinolones and beta-lactams for selected situations [1]. In May 2016 the U.S. Food and Drug Administration advised that fluoroquinolones should not be used for uncomplicated UTI when other treatment options are available [2], and the 2023 American Geriatrics Society Beers Criteria identify antibiotic choices to avoid in older adults [3].
 Despite these recommendations, prescribing for UTI continues to depart from guidelines. In U.S. commercial claims, fluoroquinolones were the most common treatment for uncomplicated UTI in premenopausal women [4], and responses to the FDA communication have varied between settings [5–7]. Most of this evidence comes from privately insured populations or single health systems that seldom report race and ethnicity, Hispanic origin, income, education, Medicaid or uninsured patients. It also remains uncertain whether the first antibiotic chosen influences treatment failure and the risk of a recurrent UTI in routine care [4, 8].
 The All of Us Research Program Researcher Workbench provides an unprecedented opportunity to examine UTI treatment and recurrence within a large, nationally diverse, real-world cohort with linked electronic health record and survey data [9]. Critically, the program's substantial representation of Hispanic (including Puerto Rican), Black and low-income participants, together with self-reported income, education and insurance, makes it an ideal platform for examining demographic and socioeconomic differences in infection care.
-This proposal covers one study, conducted in one cohort, that will produce two manuscripts. We propose three specific aims:
-**Aim 1 (Manuscript 1)**
+We propose three specific aims:
+**Aim 1**
 Describe which antibiotic adults receive for an incident UTI and how often treatment is concordant with national guidelines, and determine whether non-first-line prescribing (fluoroquinolone or beta-lactam) and urine culture testing differ by sex, race and ethnicity, Hispanic origin, age, household income, education and insurance, using modified Poisson regression with mutual adjustment for these groups, index year, care setting and EHR site. Secondary analyses will evaluate the change in fluoroquinolone use at the May 2016 FDA communication and Beers 2023 criteria in adults aged 65 years or older. We hypothesize that non-first-line prescribing for uncomplicated cystitis will be common and will differ across racial, ethnic and socioeconomic groups after adjustment.
-**Aim 2 (Manuscript 2)**
+**Aim 2**
 Compare treatment failure by day 30, recurrent UTI within 12 months and pyelonephritis within 12 months between first antibiotic classes (trimethoprim-sulfamethoxazole, fluoroquinolone and beta-lactam versus nitrofurantoin or fosfomycin), and compare breakthrough UTI between prophylactic agents (trimethoprim, cephalexin and methenamine versus nitrofurantoin), using a new-user, active-comparator design with inverse probability of treatment weighting. We hypothesize that differences in recurrence between first-line and non-first-line classes will be small.
-**Aim 3 (Manuscript 2)**
+**Aim 3**
 Identify demographic, socioeconomic and clinical characteristics associated with recurrent UTI within 12 months of the index infection, using Cox proportional hazards regression. We hypothesize that lower income and public or no insurance will be associated with a higher risk of recurrence.
 Completion of these aims will generate actionable evidence for antimicrobial stewardship in UTI care, with particular relevance to the Hispanic population served by San Juan Bautista School of Medicine in Puerto Rico.
 # 2. BACKGROUND AND SIGNIFICANCE
@@ -53,7 +52,6 @@ Third, the use of real-world EHR data from a nationally diverse cohort will prov
 # 4. RESEARCH DESIGN AND METHODS
 ## 4.1 Study Design and Data Source
 This study will employ a retrospective cohort design using pre-existing, de-identified electronic health record and survey data from the All of Us Research Program Researcher Workbench Controlled Tier dataset (Curated Data Repository v9, C2025Q4R6, data through January 1, 2025). Investigators at San Juan Bautista School of Medicine will conduct all analyses exclusively within the secure Researcher Workbench cloud environment. No participant contact, prospective data collection, or investigator-initiated recruitment will occur.
-[[PI TO CONFIRM WORDING: Feasibility and analysis queries were run within the Researcher Workbench in November 2026 under the All of Us Data User Code of Conduct. Only aggregate results with cell sizes of 20 or fewer suppressed left the Workbench, and no results have been presented, published or shared outside the study team.]]
 ## 4.2 Study Population
 The study cohort will include All of Us participants aged 18 years or older with a first qualifying UTI episode between January 1, 2008 and December 31, 2023 and no UTI episode in the prior 365 days. A qualifying episode is a UTI diagnosis code confirmed by a urinary antibiotic within 3 days or a urine culture within 7 days. Participants must have at least one EHR visit and EHR condition and medication data in the year before the index UTI, and an antibiotic course starting within 3 days of the index UTI. Participants with end-stage renal disease, dialysis or kidney transplant before the index UTI, or without sex recorded as female or male, will be excluded. One index UTI is used per participant. Preliminary queries identify approximately 38,772 eligible adults.
 The primary Aim 1 population is women aged 18–64 with uncomplicated cystitis (lower-tract episode treated in an outpatient or emergency setting, with no pregnancy-associated UTI, urinary catheter, neurogenic bladder, congenital urologic anomaly, kidney stones or immunosuppression), the group to which the guideline applies directly (approximately 17,646 women). The Aim 2 population is new users treated with a single study class and no antibiotic in the prior 90 days (approximately 24,302), plus participants who start antibiotic prophylaxis after the index UTI (approximately 4,014).
@@ -73,20 +71,20 @@ All investigators at San Juan Bautista School of Medicine will comply with the A
 TIMELINE = [
     ["Phase", "Activity", "Timeframe"],
     ["Phase 1", "IRB Exempt Category 4 determination (45 CFR 46.104(d)(4)); confirmation of Researcher Workbench Controlled Tier access for all investigators", "Months 1–2"],
-    ["Phase 2", "Verification of cohort definitions and analysis code; second-investigator disclosure review of all aggregate outputs", "Months 2–3"],
-    ["Phase 3", "Aim 1 analyses (finalization of the preliminary queries): guideline concordance, adjusted prevalence ratios, FDA 2016 interrupted time series", "Months 3–5"],
-    ["Phase 4", "Manuscript 1 preparation; internal review; All of Us notification; journal submission", "Months 5–8"],
-    ["Phase 5", "Aim 2 and Aim 3 analyses (finalization of the preliminary queries): comparative effectiveness, prophylaxis and recurrence models", "Months 6–9"],
-    ["Phase 6", "Manuscript 2 preparation; internal review; All of Us notification; journal submission", "Months 9–12"],
-    ["Phase 7", "Peer review response for both manuscripts", "Months 12–15"],
+    ["Phase 2", "Team training completion; development of UTI episode, antibiotic course and urine culture definitions; cohort query and analysis code development", "Months 2–4"],
+    ["Phase 3", "Data extraction; cohort construction; covariate and outcome ascertainment; second-investigator disclosure review of all aggregate outputs", "Months 4–6"],
+    ["Phase 4", "Aim 1 analyses: guideline concordance, adjusted prevalence ratios, FDA 2016 interrupted time series", "Months 6–8"],
+    ["Phase 5", "Aim 2 and Aim 3 analyses: propensity score weighting, Cox regression, cumulative incidence, prophylaxis and recurrence models", "Months 8–11"],
+    ["Phase 6", "Manuscript preparation; internal review; All of Us notification at least two weeks before submission", "Months 11–14"],
+    ["Phase 7", "Journal submission and peer review response", "Months 14–18"],
 ]
 
 HSP = """
 # 6. HUMAN SUBJECTS PROTECTIONS
 ## 6.1 Research Classification
-This study will use pre-existing, de-identified data from the All of Us Research Program. Investigators at San Juan Bautista School of Medicine will have no access to participant identifiers at any stage. The research qualifies as Exempt Category 4 under 45 CFR 46.104(d)(4), as it involves secondary research use of private information that has been de-identified by the All of Us Research Program such that the identity of participants cannot readily be ascertained. A formal written determination has been requested from the institutional IRB under this exemption category. Both planned manuscripts are covered by this single application because they use the same cohort, data source and procedures.
+This study will use pre-existing, de-identified data from the All of Us Research Program. Investigators at San Juan Bautista School of Medicine will have no access to participant identifiers at any stage. The research qualifies as Exempt Category 4 under 45 CFR 46.104(d)(4), as it involves secondary research use of private information that has been de-identified by the All of Us Research Program such that the identity of participants cannot readily be ascertained. A formal written determination has been requested from the institutional IRB under this exemption category.
 ## 6.2 Consent
-Individual participant consent is not required. As research qualifying under Exempt Category 4 (45 CFR 46.104(d)(4)), the informed consent requirements of 45 CFR 46.116 do not apply. All of Us participants provided broad informed consent at enrollment authorizing future secondary research use of their de-identified data. No additional consent waiver is needed.
+Individual participant consent is not required. As research qualifying under Exempt Category 4 (45 CFR 46.104(d)(4)), the informed consent requirements of 45 CFR 46.116 do not apply. All of Us participants provided broad informed consent at enrollment authorizing future secondary research use of their de-identified data. A waiver of informed consent under 45 CFR 46.116(f) is requested in Section 15 of the IRB application.
 ## 6.3 Data Security
 All data will remain within the Researcher Workbench. No PHI or PII will be accessed or stored. All data accessed through the All of Us Controlled Tier are de-identified by the program prior to researcher access. Cell-size suppression (20 or fewer) will be applied to all published outputs. All investigators will comply with the All of Us Data User Code of Conduct, including prohibitions against re-identification attempts, requirements for responsible data use, and publication safeguards. Access requires completion of the All of Us Responsible Conduct of Research training and institutional verification through San Juan Bautista School of Medicine.
 # 7. BUDGET NARRATIVE
@@ -99,7 +97,7 @@ BUDGET = [
     ["Biostatistician / Analyst effort", "Development of cohort query and analytical code; execution of regression, propensity score weighting and survival analyses within the Researcher Workbench."],
     ["Research coordinator effort", "IRB/regulatory submissions, project coordination, literature management, and manuscript support."],
     ["Researcher Workbench compute costs", "Cloud computing costs for EHR cohort queries and analysis within the All of Us platform."],
-    ["Publication fees", "Open-access article processing charges for two peer-reviewed journal articles."],
+    ["Publication fees", "Open-access article processing charges for peer-reviewed journal articles."],
     ["Indirect costs", "Calculated at the federally negotiated indirect cost rate for San Juan Bautista School of Medicine."],
 ]
 

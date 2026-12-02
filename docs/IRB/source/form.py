@@ -19,7 +19,7 @@ FORM = f"""
 **Study Title:** {TITLE}
 **Short Title:** AOU UTI Antibiotic Study
 # 5. STUDY DURATION
-**Proposed Start Date:** [[MM]] / [[DD]] / [[YYYY]] (upon IRB determination)
+**Proposed Start Date:** 12 / 14 / 2026
 **Proposed End Date:** 12 / 31 / 2027
 # 6. INVESTIGATOR INFORMATION
 **Principal Investigator (PI) / Faculty Advisor**
@@ -28,9 +28,8 @@ FORM = f"""
 **Phone:** 787-743-3038 x. 242
 **Email (institutional):** yinostroza@sanjuanbautista.edu
 **Co-Investigators / Key Personnel**
-1. Valeria Román, [[MS year]]
-2. Jonathan Barreto, [[MS year]]
-3. [[Additional co-investigator, MS year, or delete]]
+1. Valeria Román, MS3
+2. Jonathan Barreto, MS3
 # 7. MULTI-SITE / EXTERNAL INSTITUTIONS
 ☒ No
 ☐ Yes → Identify institution(s): N/A
@@ -63,9 +62,8 @@ This is a retrospective analysis of de-identified data from the All of Us Resear
 ☐ Secondary research use of identifiable data
 ☐ Other (describe): N/A
 # 11. FUNDING AND CONFLICTS OF INTEREST
-**Is the study funded?** ☐ No ☒ Yes
-The All of Us Research Program is funded by the National Institutes of Health (NIH). Access to the dataset is provided at no cost to approved researchers. No additional external funding has been secured for this specific analysis.
-**Does funding require IRB approval?** ☐ Yes ☒ No ☐ N/A
+**Is the study funded?** ☒ No ☐ Yes
+**Does funding require IRB approval?** ☐ Yes ☐ No ☒ N/A
 **Any financial interests related to this research?** ☒ No ☐ Yes
 # 12. REQUESTED REVIEW CATEGORY
 ☒ Exempt (45 CFR 46.104 – Category 4)
@@ -78,10 +76,9 @@ The All of Us Research Program is funded by the National Institutes of Health (N
 Urinary tract infection (UTI) is one of the most common bacterial infections in adults and one of the most frequent reasons for outpatient antibiotic prescribing in the United States. National guidelines (IDSA/ESCMID 2010 update) recommend nitrofurantoin, fosfomycin or trimethoprim-sulfamethoxazole as first-line treatment for uncomplicated cystitis and reserve fluoroquinolones and beta-lactams for selected cases. In 2016 the U.S. Food and Drug Administration (FDA) advised against fluoroquinolones for uncomplicated UTI when other options exist, and the 2023 American Geriatrics Society Beers Criteria list antibiotic choices to avoid in older adults.
 Despite these recommendations, prior U.S. studies show that a large share of UTIs are still treated with non-first-line antibiotics. Most of this evidence comes from commercially insured claims data or single health systems, which seldom include race and ethnicity, Hispanic origin, income, education, Medicaid or uninsured patients. It is also uncertain whether the first antibiotic chosen affects the chance of treatment failure and of a recurrent UTI. This study will leverage the All of Us Research Program, a large and diverse U.S. cohort with substantial representation of Hispanic, Puerto Rican and Black participants, to describe who receives which antibiotic for a UTI and whether the first antibiotic is associated with recurrence.
 **Objectives / Research Questions:**
-This application covers one study with two planned manuscripts, which share the same cohort, data source, data security procedures and analysis environment.
-**Primary Objective (Aim 1, Manuscript 1):** To describe which antibiotic adults receive for an incident UTI, and how often treatment is concordant with national guidelines, and to determine whether non-first-line prescribing and urine culture testing differ by sex, race and ethnicity, Hispanic origin (including Puerto Rican), age, household income, education and insurance.
-**Secondary Objective (Aim 2, Manuscript 2):** To compare 30-day treatment failure, 12-month recurrence and pyelonephritis between first antibiotic classes (trimethoprim-sulfamethoxazole, fluoroquinolone and beta-lactam versus nitrofurantoin or fosfomycin), and breakthrough UTI between prophylactic antibiotic agents.
-**Secondary Objective (Aim 3, Manuscript 2):** To identify demographic, socioeconomic and clinical characteristics associated with UTI recurrence within 12 months.
+**Primary Objective (Aim 1):** To describe which antibiotic adults receive for an incident UTI, and how often treatment is concordant with national guidelines, and to determine whether non-first-line prescribing and urine culture testing differ by sex, race and ethnicity, Hispanic origin (including Puerto Rican), age, household income, education and insurance.
+**Secondary Objective (Aim 2):** To compare 30-day treatment failure, 12-month recurrence and pyelonephritis between first antibiotic classes (trimethoprim-sulfamethoxazole, fluoroquinolone and beta-lactam versus nitrofurantoin or fosfomycin), and breakthrough UTI between prophylactic antibiotic agents.
+**Secondary Objective (Aim 3):** To identify demographic, socioeconomic and clinical characteristics associated with UTI recurrence within 12 months.
 **Research Questions:** Do antibiotic selection and guideline concordance for UTI differ across demographic and socioeconomic groups? Is the first antibiotic class associated with treatment failure and recurrence?
 **Study Design and Procedures:**
 This is a retrospective cohort study using the All of Us Research Program Controlled Tier Dataset v9 (C2025Q4R6, data through January 1, 2025), which contains de-identified electronic health record (EHR) and survey data from participants enrolled across the United States. Aim 1 is a cross-sectional description at the time of the index UTI. Aims 2 and 3 follow participants for up to 12 months after the index UTI.
@@ -122,7 +119,7 @@ Statistical analyses will be performed using Python (pandas, NumPy, SciPy and st
 **Sample Size Justification:** Based on preliminary queries, the primary Aim 1 cohort of 17,646 women with uncomplicated cystitis (approximately 48% with a non-first-line or other antibiotic) and the Aim 2 cohort of 24,302 new users (more than 4,800 per treatment group) provide adequate precision to estimate prevalence ratios and hazard ratios for the main groups. Estimates will be reported only when each compared group has at least 21 events and 21 non-events; smaller groups will be reported descriptively.
 **Dissemination of Results:**
 Results will be disseminated through:
-- Two peer-reviewed publications in infectious disease, primary care or health equity journals
+- Peer-reviewed publications in infectious disease, pharmacoepidemiology or health equity journals
 - Presentation at scientific conferences (e.g., IDWeek, Society of General Internal Medicine)
 - Sharing with antimicrobial stewardship and public health stakeholders
 All disseminated results will:
@@ -131,7 +128,6 @@ All disseminated results will:
 - Acknowledge the All of Us Research Program as the data source
 - Include the required disclaimer: 'The All of Us Research Program is supported by the National Institutes of Health'
 - Be preceded by notification to the All of Us Research Program at least two weeks before any publication, abstract, poster or presentation, as required by program policy
-**Preliminary Work:** [[PI TO CONFIRM WORDING: In November 2026 the investigators ran feasibility and analysis queries within the Researcher Workbench under the All of Us Data User Code of Conduct. Only aggregate results with cell sizes of 20 or fewer suppressed left the Workbench. No results have been presented, published or shared outside the study team, and none will be disseminated before the IRB determination.]]
 # 14. RECRUITMENT METHODS
 Not applicable. This study uses existing data from participants already enrolled in the All of Us Research Program. No recruitment activities will be conducted by this research team.
 Participants were originally recruited by the All of Us Research Program through various channels including healthcare provider organizations, direct volunteer engagement, and community partners. All original recruitment materials and informed consent processes were reviewed and approved by the All of Us Institutional Review Board (IRB).
@@ -140,8 +136,13 @@ All participants provided broad consent for their de-identified data to be used 
 ☐ Written consent
 ☐ Electronic consent
 ☐ Oral consent
-☐ Waiver or alteration requested (45 CFR 46.116)
-This study is exempt under 45 CFR 46.104(d)(4). As exempt research, the informed consent requirements of 45 CFR 46.116 do not apply; therefore, no consent waiver is requested or required.
+☒ Waiver or alteration requested (45 CFR 46.116)
+**Justification for Waiver:**
+A waiver of informed consent is appropriate under 45 CFR 46.116(f) because:
+(1) Minimal Risk: The research involves no more than minimal risk to subjects. This is a secondary analysis of de-identified data with no direct interaction with participants. There are no physical, psychological, social, legal, or economic risks beyond those inherent in routine healthcare data collection.
+(2) Practicability: The research could not practicably be carried out without the requested waiver. The dataset includes data from approximately 38,772 participants. Obtaining individual consent for this specific secondary analysis from each participant is not feasible, and many participants may no longer be easily reachable.
+(3) No Adverse Effects on Rights and Welfare: The waiver will not adversely affect the rights and welfare of subjects. All participants provided broad consent to the All of Us Research Program, which explicitly allows secondary research use of their de-identified data for health-related studies. The original consent form informed participants that their data would be used for 'many different health studies over time' and that they would not be contacted about specific research projects.
+(4) Appropriate Protections: Whenever appropriate, participants were provided with additional pertinent information after participation. In this case, participants enrolled in All of Us receive regular updates about research being conducted using the program's data through newsletters and the All of Us website.
 # 16. CHILD ASSENT (IF APPLICABLE)
 Not applicable. No participants younger than 18 years are included.
 # 17. RISKS AND BENEFITS
