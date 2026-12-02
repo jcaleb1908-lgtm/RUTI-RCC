@@ -8,31 +8,31 @@ UTI-ABX paper 1 asks who gets which antibiotic, and a urine culture, for an inci
 |---|---|---|
 | 0 | `FEASIBILITY-GAP-CHECK-UTI-ABX-2026-11-28.md` (Jonathan's feasibility and gap check, masked aggregates) | done |
 | 0 | Research Ideas gates: research-idea `ideas/2026-11-29-uti-antibiotic-choice-all-of-us.md` | APPROVE 73/100 |
-| 1 | `CONCEPT-UTI-ABX-2026-11-29.md` | draft; PI sign-off pending |
+| 1 | `CONCEPT-UTI-ABX-2026-11-29.md` | signed by the PI 2026-12-02 |
 | 2 | `LIT-REVIEW-UTI-ABX-2026-11-29.md` | scoping search in PubMed (6 strings); Embase and the All of Us publications list still to search |
 | 3 | `EXPECTED-LIMITATIONS-UTI-ABX-2026-11-29.md` | L1–L16 drafted |
-| 4 | `PROTOCOL-UTI-ABX-2026-11-29-v0.1.md` | **draft for the PI**; D1–D10 to decide; signature pending |
+| 4 | `PROTOCOL-UTI-ABX-2026-11-29-v1.0.md` | **v1.0, signed by the PI 2026-12-02**; D1–D10 approved |
 | 4 | `MEASURES-UTI-ABX-2026-11-29.md`, `VARIABLE_DEFINITIONS-UTI-ABX-2026-11-29.csv` | drafted |
 | 4 | `ANALYSIS-MAP-UTI-ABX-2026-11-29.csv` | drafted; S2–S8 and A10 optional, not run |
 | 4 | `dag-UTI-ABX.txt` | drafted |
 | 4 | Design timeline and planned flow | protocol §6–7 (figures come from the packet builder after the run) |
 | 4–9 | `DATA-MANAGEMENT-DISCLOSURE-UTI-ABX-2026-11-29.md` | drafted |
 | 5 | `IRB-AND-PUBLICATION-RECORD-UTI-ABX-2026-11-29.md` | IRB number and date to fill |
-| after 4 | `AMENDMENTS-UTI-ABX-2026-11-29.md` | empty until the PI signs |
+| after 4 | `AMENDMENTS-UTI-ABX-2026-11-29.md` | no amendments since signing |
 | 7, 9 | `RUN-LOG-UTI-ABX-2026-11-29.md` | U01 v1–v4 logged; v4 final for both papers |
 | 7–8 | EXPLORATION | not needed as a blind stage (PI decision); the v4 descriptive tables fill it |
-| 10–12 | AUDIT, JOURNAL-SELECTION, REPORTING-CHECKLIST | next: audit of v4 and journal choice, after the PI signs |
+| 10–12 | AUDIT, JOURNAL-SELECTION, REPORTING-CHECKLIST | next: audit of v4 and journal choice, next |
 
 ## Paper 2: UTI-CER (which first antibiotic leads to less recurrence; prophylaxis agents)
 
 | Stage | Document | Status 2026-11-29 |
 |---|---|---|
-| 1 | `CONCEPT-UTI-CER-2026-11-29.md` | draft; PI sign-off pending |
+| 1 | `CONCEPT-UTI-CER-2026-11-29.md` | signed by the PI 2026-12-02 |
 | 2 | `LIT-REVIEW-UTI-CER-2026-11-29.md` | builds on the paper 1 search; 3 searches still to run |
 | 3 | `EXPECTED-LIMITATIONS-UTI-CER-2026-11-29.md` | L1–L14, with what v4 shows |
-| 4 | `PROTOCOL-UTI-CER-2026-11-29-v0.1.md` | D1–D8 for the PI |
+| 4 | `PROTOCOL-UTI-CER-2026-11-29-v1.0.md` | **v1.0, signed by the PI 2026-12-02**; D1–D8 approved |
 | 4 | `MEASURES-UTI-CER-2026-11-29.md`, `ANALYSIS-MAP-UTI-CER-2026-11-29.csv`, `dag-UTI-CER.txt` | drafted; every analysis run in v4 |
-| after 4 | `AMENDMENTS-UTI-CER-2026-11-29.md` | empty until the PI signs |
+| after 4 | `AMENDMENTS-UTI-CER-2026-11-29.md` | no amendments since signing |
 | 9 | `RESULTS-SUMMARY-UTI-CER-2026-11-29.md` | v4 results, with what limits each |
 | shared | Data and disclosure plan, IRB and publication record, run log | cover both papers |
 

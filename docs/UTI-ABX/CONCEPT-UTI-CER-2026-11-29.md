@@ -47,4 +47,4 @@ Controlled Tier, C2025Q4R6, workspace `wb-silky-artichoke-2408`, same as paper 1
 AL1, AL2 (outside care; under-counted recurrence), AL4 (survey after the UTI), AL5 (index before enrollment), AL6, AL7 (sites), AL8 (death under-ascertained: competing risk), AL9 (UTI phenotype), AL10, AL12. See `EXPECTED-LIMITATIONS-UTI-CER-2026-11-29.md`.
 
 ## Sign-off
-PI: Dra. Yaritza Inostroza-Nieves · Date: ____ (not yet signed)
+PI: Dra. Yaritza Inostroza-Nieves · Signed 2026-12-02 (PI read and signed; recorded by Jonathan). The commit that records this signature is the signing record.

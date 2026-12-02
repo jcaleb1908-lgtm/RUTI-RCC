@@ -1,9 +1,9 @@
 ---
 name: protocol-uti-abx
-description: Stage 4 (STUDY-LIFECYCLE) protocol v0.1 for UTI-ABX paper 1 - who gets which antibiotic and a urine culture for an incident UTI in All of Us, by sex, race and ethnicity, Hispanic origin and SES, against IDSA 2010, FDA 2016 and Beers 2023
+description: Stage 4 (STUDY-LIFECYCLE) protocol v1.0 (signed by the PI 2026-12-02) for UTI-ABX paper 1 - who gets which antibiotic and a urine culture for an incident UTI in All of Us, by sex, race and ethnicity, Hispanic origin and SES, against IDSA 2010, FDA 2016 and Beers 2023
 ---
 
-# PROTOCOL — UTI-ABX, paper 1: who gets which antibiotic (v0.1, for the PI)
+# PROTOCOL — UTI-ABX, paper 1: who gets which antibiotic (v1.0, signed by the PI 2026-12-02)
 
 > Stage 4. No counts and no participant data. Variables: `MEASURES-UTI-ABX-2026-11-29.md` and `VARIABLE_DEFINITIONS-UTI-ABX-2026-11-29.csv`. Analyses: `ANALYSIS-MAP-UTI-ABX-2026-11-29.csv`. DAG: `dag-UTI-ABX.txt`. Changes after the PI signs go in `AMENDMENTS-UTI-ABX-2026-11-29.md`.
 
@@ -81,8 +81,8 @@ The v4 definitions are final for this paper. A change (for example a reviewer's 
 ## 11. Disclosure
 All of Us Data and Statistics Dissemination Policy: no count 1–20 shown or derivable. Every table goes through `aou_core.show` (counts 1–20 as `<=20`, complementary hiding, percentages blanked with their count), flows through `flow_mask`, and the U01 cross-table guard (`nested_show`, `crosstab_drug_and_group`, `disclosure_check`). The unmasked copy stays inside the Workbench (`internal_unmasked/`). Threshold to recheck against the current policy page before submission (date of check to be recorded here). Plan: `DATA-MANAGEMENT-DISCLOSURE-UTI-ABX-2026-11-29.md`.
 
-## 12. Decisions for the PI (D#)
-| D# | Decision | Proposed |
+## 12. Decisions (D#), approved by the PI on 2026-12-02
+| D# | Decision | Approved |
 |---|---|---|
 | D1 | Paper 1 is Q-A only; Q-B, Q-C and Q-D get their own protocols | yes |
 | D2 | Primary population uncomplicated cystitis, women 18–64 | yes |
@@ -100,9 +100,10 @@ All of Us Data and Statistics Dissemination Policy: no count 1–20 shown or der
 |---|---|
 | 2026-11-28 | U01 v4 run; masked output committed (PR #17); results packet and deck built |
 | 2026-11-29 | Protocol v0.1 to the PI and Valeria |
-| next | PI signs; second-person disclosure check of the packet and deck; manuscript draft from the v4 tables |
+| 2026-12-02 | PI read and signed protocol v1.0 (all D# as proposed) |
+| next | Second-person disclosure check of the packet and deck; manuscript draft from the v4 tables |
 | 2026-12-24 | Free credits end (buckets may be deleted); the v4 masked output is already outside the Workbench |
 | ≥ 2 weeks before any abstract, poster or submission | Notify the All of Us program |
 
 ## Sign-off
-PI: Dra. Yaritza Inostroza-Nieves · Signed: ____ · Commit SHA: ____ (filled after the signing commit)
+PI: Dra. Yaritza Inostroza-Nieves · Signed 2026-12-02 (PI read and signed; recorded by Jonathan). The commit that records this signature is the signing record.

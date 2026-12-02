@@ -3,7 +3,7 @@ name: protocol-uti-cer
 description: Stage 4 (STUDY-LIFECYCLE) for UTI-CER, paper 2 - first antibiotic class vs failure, 12-month recurrence and pyelonephritis (new-user active comparator, IPTW), prophylaxis agents vs breakthrough UTI; analyses from U01 v4
 ---
 
-# PROTOCOL — UTI-CER, paper 2: which first antibiotic leads to less recurrence (v0.1, for the PI)
+# PROTOCOL — UTI-CER, paper 2: which first antibiotic leads to less recurrence (v1.0, signed by the PI 2026-12-02)
 
 > No counts and no participant data. Results: `RESULTS-SUMMARY-UTI-CER-2026-11-29.md`. Analyses: `ANALYSIS-MAP-UTI-CER-2026-11-29.csv`. Shared with paper 1: cohort build, code sets (`MEASURES-UTI-ABX`, `VARIABLE_DEFINITIONS-UTI-ABX`), data and disclosure plan, IRB record and run log.
 
@@ -72,8 +72,8 @@ v4 is final. A new version would need a new run and a dated amendment, and would
 ## 11. Disclosure
 Shared plan `DATA-MANAGEMENT-DISCLOSURE-UTI-ABX-2026-11-29.md`. `U01.cer_rates` and `U01.proph_rates` are the only tables with event counts by arm; stratum and sensitivity tables carry no counts.
 
-## 12. Decisions for the PI (D#)
-| D# | Decision | Proposed |
+## 12. Decisions (D#), approved by the PI on 2026-12-02
+| D# | Decision | Approved |
 |---|---|---|
 | D1 | Paper 2 scope: Q-B main, Q-C secondary, Q-R as a section; Q-D stays parked | yes |
 | D2 | Report lower-UTI-only as the main Q-B result (upper UTIs cannot be balanced), all-adult as sensitivity | yes |
@@ -85,7 +85,7 @@ Shared plan `DATA-MANAGEMENT-DISCLOSURE-UTI-ABX-2026-11-29.md`. `U01.cer_rates` 
 | D8 | Journal and preprint (with paper 1; see the IRB and publication record) | PI |
 
 ## 13. Timeline
-PI sign-off on D1–D8 → draft manuscript from the packet tables → second-person disclosure check of every table used → All of Us notice ≥ 2 weeks before any submission or talk → submission. Credits end 2026-12-24; nothing in this plan needs the Workbench.
+PI signed v1.0 and D1–D8 (2026-12-02) → draft manuscript from the packet tables → second-person disclosure check of every table used → All of Us notice ≥ 2 weeks before any submission or talk → submission. Credits end 2026-12-24; nothing in this plan needs the Workbench.
 
 ## Sign-off
-PI: Dra. Yaritza Inostroza-Nieves · Date: ____ (not yet signed)
+PI: Dra. Yaritza Inostroza-Nieves · Signed 2026-12-02 (PI read and signed; recorded by Jonathan). The commit that records this signature is the signing record.

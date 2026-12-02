@@ -59,7 +59,8 @@ def contents_page(paper, rows, path):
                            ("VALIGN", (0, 0), (-1, -1), "TOP")]))
     doc.build([Paragraph(TITLE[paper], SS["Title"]),
                Paragraph("UTI Research Program, shared data source U01 v4. All of Us Controlled Tier, CDR v9 "
-                         "C2025Q4R6 (data through 2025-01-01). Everything produced for this paper in one file. "
+                         "C2025Q4R6 (data through 2025-01-01). Final version: protocol v1.0 signed by the PI "
+                         "(Dra. Yaritza Inostroza-Nieves) on 2026-12-02. Everything produced for this paper in one file. "
                          "Masked aggregates only: counts 1-20 are not shown (All of Us policy). Where a value is "
                          "limited, the description above its table says why. The Workbench notebook (code) is in "
                          "GitHub.", body),

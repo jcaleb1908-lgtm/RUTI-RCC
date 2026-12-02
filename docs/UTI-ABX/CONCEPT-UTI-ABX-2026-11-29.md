@@ -59,4 +59,4 @@ AL1 (volunteer cohort), AL2 (partial EHR capture of prescriptions), AL3 and AL4 
 | Who has a recurrence | Section of Q-B or a poster | U01 `recur_predictors` |
 
 ## Sign-off
-PI: Dra. Yaritza Inostroza-Nieves · Date: ____ (not yet signed)
+PI: Dra. Yaritza Inostroza-Nieves · Signed 2026-12-02 (PI read and signed; recorded by Jonathan). The commit that records this signature is the signing record.
