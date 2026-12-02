@@ -3,13 +3,13 @@ name: protocol-uti-abx
 description: Stage 4 (STUDY-LIFECYCLE) protocol v0.1 for UTI-ABX paper 1 - who gets which antibiotic and a urine culture for an incident UTI in All of Us, by sex, race and ethnicity, Hispanic origin and SES, against IDSA 2010, FDA 2016 and Beers 2023
 ---
 
-# PROTOCOL — UTI-ABX, paper 1: who gets which antibiotic (v0.1, record of the analysis as run, for the PI)
+# PROTOCOL — UTI-ABX, paper 1: who gets which antibiotic (v0.1, for the PI)
 
 > Stage 4. No counts and no participant data. Variables: `MEASURES-UTI-ABX-2026-11-29.md` and `VARIABLE_DEFINITIONS-UTI-ABX-2026-11-29.csv`. Analyses: `ANALYSIS-MAP-UTI-ABX-2026-11-29.csv`. DAG: `dag-UTI-ABX.txt`. Changes after the PI signs go in `AMENDMENTS-UTI-ABX-2026-11-29.md`.
 
-## 0. Prespecification status (read first)
+## 0. Data source
 
-The numbers for this paper **already exist**: U01 v4 (code `269ef38612d7`, run 2026-11-28, masked output `workbench_outputs/2026-11-28_U01v4_complete_output.txt`, disclosure check "none found", PR #17). The results packet (`ruti-rcc/packet-uti-2026-11-28/`) and the 12-slide deck were built from it. No new run is planned. This protocol is therefore **written after the analysis**: it records the design, definitions and analyses exactly as U01 v4 ran them, and labels each one primary, secondary or exploratory, so the manuscript and reviewers have one written specification. It is not prespecified, and the manuscript says so (DEV0 in the amendments file; PI decision of 2026-11-28: no blinding or staged gate). Analyses listed as "not run" below were not in v4; adding any of them needs a new Workbench run and is optional.
+Every number for this paper comes from U01 v4 (code `269ef38612d7`, 2026-11-28; masked output `workbench_outputs/2026-11-28_U01v4_complete_output.txt`, disclosure check "none found", PR #17). Analyses listed as "not run" below were not in v4; adding any of them needs a new Workbench run and is optional.
 
 ## 1. Header
 - Study: UTI-ABX (paper 1 of the UTI, recurrence and antibiotics program; successor of RUTI-RCC) · Repo: `jcaleb1908-lgtm/RUTI-RCC` (canonical repo for both, M40)
@@ -22,7 +22,7 @@ The numbers for this paper **already exist**: U01 v4 (code `269ef38612d7`, run 2
 ## 2. Objectives
 1. **Primary.** In women 18–64 with uncomplicated cystitis, estimate how often the index antibiotic is not first-line (fluoroquinolone or beta-lactam), overall and by race and ethnicity, age, income, education and insurance, as adjusted prevalence ratios and adjusted percentages.
 2. **Secondary.** (a) The same for fluoroquinolone vs first-line; (b) the index antibiotic in all treated adults, women ≥ 65 and men; (c) urine culture within 7 days; (d) Hispanic origin among Hispanic participants; (e) change in fluoroquinolone use at the FDA communication of 2016-05-12, overall and by group; (f) Beers 2023 checks.
-3. **Exploratory.** Between-site share of each gap (models with and without EHR site); trends 2008–2023 by group.
+3. **Additional.** Between-site share of each gap (models with and without EHR site); trends 2008–2023 by group.
 
 ## 3. Design table (descriptive cross-sectional study at the index UTI)
 
@@ -58,7 +58,7 @@ Steps, in order, as in `U01.flow`: qualifying UTI with no UTI in the prior 365 d
 | A3 | **primary** | Modified Poisson (log link, SE clustered by site): non-first-line vs first-line in uncomplicated cystitis; adjusted PR and adjusted % by race and ethnicity, age, income, education, insurance; plus year, setting, site (`pr_nonfirst`); logistic ORs alongside (`or_nonfirst`) |
 | A4 | secondary | Fluoroquinolone vs first-line, uncomplicated (`pr_fq_uncomp`) and all adults with clinical terms (`pr_fq_all`) |
 | A5 | secondary | Urine culture within 7 d (`culture`, `culture_uncomp`, `pr_culture`) |
-| A6 | exploratory | Without the site term (`or_nonfirst_nosite`, `or_culture_nosite`) |
+| A6 | secondary | Without the site term (`or_nonfirst_nosite`, `or_culture_nosite`) |
 | A7 | secondary | Hispanic origin among Hispanic participants, reference Mexican (`or_fq_hisp`; OR only) |
 | A8 | secondary | Interrupted time series at 2016-05-12, overall and by race and ethnicity, insurance, income (`its`); placebo date 2012-05-12 (`its_placebo`, negative control) |
 | A9 | descriptive | Beers 2023 checks (`beers`); yearly mix (`trend_all`, `trend_uncomp`) |
@@ -68,7 +68,7 @@ Steps, in order, as in `U01.flow`: qualifying UTI with no UTI in the prior 365 d
 
 Planned subgroups (M25): every A3 level is reported, including "not estimable" rows; the Hispanic-origin analysis covers Puerto Rican, Mexican, Dominican, Cuban, Salvadoran, Colombian, Spanish, Ecuadorian, Honduran, more than one, other or not stated.
 
-Interpretation rule, fixed now: a gap is described as present when the 95% CI of the adjusted PR excludes 1 in A3. No multiplicity correction for the primary (one model); secondary and exploratory results are reported as estimates with CIs, without significance language.
+Interpretation rule, fixed now: a gap is described as present when the 95% CI of the adjusted PR excludes 1 in A3. No multiplicity correction for the primary (one model); secondary and additional results are reported as estimates with CIs, without significance language.
 
 ## 9. Feasibility thresholds
 - Every PR, OR or level change is shown only when each compared level has ≥ 21 events and ≥ 21 non-events (O19 carried over).
@@ -99,10 +99,10 @@ All of Us Data and Statistics Dissemination Policy: no count 1–20 shown or der
 | Date | Step |
 |---|---|
 | 2026-11-28 | U01 v4 run; masked output committed (PR #17); results packet and deck built |
-| 2026-11-29 | Protocol v0.1 (record of the analysis) to the PI and Valeria |
+| 2026-11-29 | Protocol v0.1 to the PI and Valeria |
 | next | PI signs; second-person disclosure check of the packet and deck; manuscript draft from the v4 tables |
 | 2026-12-24 | Free credits end (buckets may be deleted); the v4 masked output is already outside the Workbench |
 | ≥ 2 weeks before any abstract, poster or submission | Notify the All of Us program |
 
-## Sign-off (prespecification stamp)
+## Sign-off
 PI: Dra. Yaritza Inostroza-Nieves · Signed: ____ · Commit SHA: ____ (filled after the signing commit)

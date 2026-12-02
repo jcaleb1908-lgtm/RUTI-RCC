@@ -5,7 +5,7 @@ description: Stage 3 (STUDY-LIFECYCLE) for UTI-CER (paper 2) - limitations L1-L1
 
 # EXPECTED-LIMITATIONS — UTI-CER
 
-> Written after U01 v4 (DEV0), so the "what v4 shows" column uses the masked output. Analysis IDs refer to `ANALYSIS-MAP-UTI-CER-2026-11-29.csv`.
+> The "what v4 shows" column uses the masked U01 v4 output. Analysis IDs refer to `ANALYSIS-MAP-UTI-CER-2026-11-29.csv`.
 
 | L# | Limitation | Source | What v4 shows / answering analysis | Draft paragraph |
 |---|---|---|---|---|

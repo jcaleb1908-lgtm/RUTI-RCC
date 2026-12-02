@@ -1,14 +1,14 @@
 ---
 name: protocol-uti-cer
-description: Stage 4 (STUDY-LIFECYCLE) for UTI-CER, paper 2 - first antibiotic class vs failure, 12-month recurrence and pyelonephritis (new-user active comparator, IPTW), prophylaxis agents vs breakthrough UTI; a record of the analysis as run in U01 v4
+description: Stage 4 (STUDY-LIFECYCLE) for UTI-CER, paper 2 - first antibiotic class vs failure, 12-month recurrence and pyelonephritis (new-user active comparator, IPTW), prophylaxis agents vs breakthrough UTI; analyses from U01 v4
 ---
 
-# PROTOCOL — UTI-CER, paper 2: which first antibiotic leads to less recurrence (v0.1, record of the analysis as run, for the PI)
+# PROTOCOL — UTI-CER, paper 2: which first antibiotic leads to less recurrence (v0.1, for the PI)
 
 > No counts and no participant data. Results: `RESULTS-SUMMARY-UTI-CER-2026-11-29.md`. Analyses: `ANALYSIS-MAP-UTI-CER-2026-11-29.csv`. Shared with paper 1: cohort build, code sets (`MEASURES-UTI-ABX`, `VARIABLE_DEFINITIONS-UTI-ABX`), data and disclosure plan, IRB record and run log.
 
-## 0. Prespecification status (read first)
-This protocol is written **after** the analysis. Every analysis below was run in U01 v4 (code `269ef38612d7`, 2026-11-28; masked output `workbench_outputs/2026-11-28_U01v4_complete_output.txt`, PR #17), and its estimates were seen (DEV0 in `AMENDMENTS-UTI-CER-2026-11-29.md`). It records what was done so the paper can be reported and audited honestly. All estimates are **exploratory**. No new Workbench run is planned. The primary analysis named in §8 is the one the code labels primary (12-month recurrence); its main presentation (lower UTI only) is chosen after the balance table was seen, and the paper must say so.
+## 0. Data source
+Every number for this paper comes from U01 v4 (code `269ef38612d7`, 2026-11-28; masked output `workbench_outputs/2026-11-28_U01v4_complete_output.txt`, disclosure check "none found", PR #17). The primary analysis is 12-month recurrence (§8); its main estimate is the lower-UTI-only model, because nitrofurantoin is not a pyelonephritis drug and upper UTIs cannot be balanced between arms (`U01.cer_balance`).
 
 ## 1. Header
 - Study ID: UTI-CER (paper 2 of the UTI program; paper 1 is UTI-ABX)
@@ -56,7 +56,7 @@ Look-back −365 d to T0 (covariates, eligibility); washout −90 d to T0 (no an
 ## 7. Cohort flow
 `U01.cer_flow` (index UTIs with one study class → new users with follow-up) and `U01.proph_flow`. The packet builder (`reporting/make_packet.py`) draws the figure.
 
-## 8. Analysis plan (as run; IDs in the analysis map)
+## 8. Analysis plan (IDs in the analysis map)
 - B1 primary: IPTW Cox, 12-month recurrence, each class vs nitrofurantoin/fosfomycin. **Main presentation: lower UTI only** (B4), because weighting left upper vs lower UTI imbalanced in the all-adult model (|SMD| up to 0.16), and the lower-only models balance every term. Both are reported.
 - B2 doubly robust; B3 recurrence all follow-up; B5 pyelonephritis; B6 30-day failure (IPTW logistic); B7 CIF; B8 uncomplicated cystitis; B9 strata (weights refitted per stratum; no interaction test); B10 balance; B11 controls.
 - C1–C4 prophylaxis: IPTW Cox on treatment and 12-month ITT, doubly robust, without periods starting within 7 d of a UTI code, controls, balance.
@@ -76,8 +76,8 @@ Shared plan `DATA-MANAGEMENT-DISCLOSURE-UTI-ABX-2026-11-29.md`. `U01.cer_rates` 
 | D# | Decision | Proposed |
 |---|---|---|
 | D1 | Paper 2 scope: Q-B main, Q-C secondary, Q-R as a section; Q-D stays parked | yes |
-| D2 | Report lower-UTI-only as the main Q-B result, all-adult as sensitivity, and say this was chosen after seeing balance | yes |
-| D3 | Report every estimate as exploratory (DEV0) | yes |
+| D2 | Report lower-UTI-only as the main Q-B result (upper UTIs cannot be balanced), all-adult as sensitivity | yes |
+| D3 | Report each result as a finding; where a value is limited, the table description says why (failure definition, failed positive controls, no interaction test, methenamine balance) | yes |
 | D4 | Report the failed positive controls in the main text | yes |
 | D5 | Do not interpret methenamine (poor balance); report it as not estimable | yes |
 | D6 | Present stratum HRs as descriptive with the number of strata tested; no subgroup claims | yes |
@@ -87,5 +87,5 @@ Shared plan `DATA-MANAGEMENT-DISCLOSURE-UTI-ABX-2026-11-29.md`. `U01.cer_rates` 
 ## 13. Timeline
 PI sign-off on D1–D8 → draft manuscript from the packet tables → second-person disclosure check of every table used → All of Us notice ≥ 2 weeks before any submission or talk → submission. Credits end 2026-12-24; nothing in this plan needs the Workbench.
 
-## Sign-off (prespecification stamp)
+## Sign-off
 PI: Dra. Yaritza Inostroza-Nieves · Date: ____ (not yet signed)

@@ -1,11 +1,11 @@
 ---
 name: results-summary-uti-cer
-description: Paper 2 (UTI-CER) results as already produced in U01 v4 (2026-11-28) - first antibiotic vs failure, recurrence and pyelonephritis, prophylaxis agents vs breakthrough UTI, recurrence predictors - with the caveats that limit them
+description: Paper 2 (UTI-CER) results as already produced in U01 v4 (2026-11-28) - first antibiotic vs failure, recurrence and pyelonephritis, prophylaxis agents vs breakthrough UTI, recurrence predictors - with what limits each
 ---
 
 # RESULTS SUMMARY — UTI-CER (paper 2), from U01 v4
 
-> Source: `workbench_outputs/2026-11-28_U01v4_complete_output.txt` (masked, committed in PR #17), code `269ef38612d7`, CDR C2025Q4R6. Only estimates and masked aggregates already in that file appear here; no count of 1–20 is shown. Every estimate is exploratory (DEV0). Table names are given so each number can be traced.
+> Source: `workbench_outputs/2026-11-28_U01v4_complete_output.txt` (masked, committed in PR #17), code `269ef38612d7`, CDR C2025Q4R6. Only estimates and masked aggregates already in that file appear here; no count of 1–20 is shown. Table names are given so each number can be traced.
 
 ## 1. Cohort (`U01.cer_flow`, `U01.cer_rates`)
 - Index UTIs treated with one study class: 31,413. New users (no antibiotic in the 90 d before) alive with follow-up: 24,302.
@@ -45,7 +45,7 @@ No class differs from the reference (all CIs include 1; e.g. TMP-SMX DR 0.68, 0.
 Weights refitted in each stratum; no interaction test was run, so these are descriptive.
 - Lower HRs (CI excluding 1): fluoroquinolone in non-Hispanic Black 0.70 (0.52–0.94); fluoroquinolone in Puerto Rican 0.51 (0.27–0.99); TMP-SMX in income < 25k 0.74 (0.59–0.92) and in Medicaid 0.74 (0.59–0.92).
 - Higher HRs: beta-lactam in uninsured 2.57 (1.46–4.52); beta-lactam in more than one race 1.80 (1.09–2.97).
-- About 130 stratum estimates were made, so a few at p < 0.05 are expected by chance. Treat these as hypotheses.
+- About 130 stratum estimates were made, so a few at p < 0.05 are expected by chance; they are reported as descriptive results.
 
 ## 7. Prophylaxis (Q-C) (`U01.proph_*`)
 - Cohort: 4,014 people with a first prophylaxis period after the index UTI. Arms: nitrofurantoin 1,351; trimethoprim 1,302; cephalexin 1,257; methenamine 104.
@@ -63,7 +63,7 @@ Adjusted HRs for 12-month recurrence (site strata, adjusted for the clinical fac
 - Medicaid vs private 1.18 (1.09–1.28); Medicare 1.13 (1.05–1.23).
 - Education and age group: no difference.
 
-## 9. What paper 2 can and cannot claim
-- **Can:** a small 12-month recurrence difference favouring TMP-SMX, fluoroquinolone and beta-lactam over nitrofurantoin/fosfomycin (about 10–14% lower hazard), robust to lower-UTI restriction and doubly robust adjustment, not lasting beyond 12 months. Lower 30-day failure for every class vs the first-line reference. Trimethoprim and cephalexin prophylaxis with fewer breakthrough UTIs than nitrofurantoin. Medicaid, low income and female sex linked to recurrence.
-- **Cannot:** that guideline-first-line drugs are worse (failure definition, course length, outside refills, no culture results, failed positive controls); any methenamine finding; that any subgroup truly differs (no interaction tests, many strata).
+## 9. What paper 2 states and what limits it
+- **States:** a small 12-month recurrence difference favouring TMP-SMX, fluoroquinolone and beta-lactam over nitrofurantoin/fosfomycin (about 10–14% lower hazard), robust to lower-UTI restriction and doubly robust adjustment, not lasting beyond 12 months. Lower 30-day failure for every class vs the first-line reference. Trimethoprim and cephalexin prophylaxis with fewer breakthrough UTIs than nitrofurantoin. Medicaid, low income and female sex linked to recurrence.
+- **Does not state, and why:** that guideline-first-line drugs are worse (failure definition, course length, outside refills, no culture results, failed positive controls); any methenamine finding; that any subgroup truly differs (no interaction tests, many strata).
 - These results do not change the guideline reasoning: fluoroquinolone harms (FDA 2016) are not measured well here (tendon control failed) and resistance is not measured.

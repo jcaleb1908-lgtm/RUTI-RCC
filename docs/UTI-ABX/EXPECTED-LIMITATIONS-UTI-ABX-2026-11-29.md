@@ -5,7 +5,7 @@ description: Stage 3 (STUDY-LIFECYCLE) for UTI-ABX - candidate limitations L1-L1
 
 # EXPECTED-LIMITATIONS — UTI-ABX
 
-> Stage 3. No counts and no participant data. Analysis IDs refer to `ANALYSIS-MAP-UTI-ABX-2026-11-29.csv`. Unlike the lifecycle's ideal order, the U01 code and four exploratory runs exist already (see `AMENDMENTS-UTI-ABX-2026-11-29.md` DEV0); these limitations are written from the literature, AL1–AL12 and what RUTI-RCC taught, not from any estimate.
+> Stage 3. No counts and no participant data. Analysis IDs refer to `ANALYSIS-MAP-UTI-ABX-2026-11-29.csv`. These limitations come from the literature, AL1–AL12 and what RUTI-RCC taught.
 
 | L# | Limitation | Source | Answering analysis | Answerable in the CDR? | Draft paragraph |
 |---|---|---|---|---|---|

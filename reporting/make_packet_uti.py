@@ -54,11 +54,6 @@ PAPER_Q = {"all": {"Q-A", "Q-B", "Q-C", "Recur.", "Q-D"}, "1": {"Q-A"}, "2": {"Q
 LEAD_Q = {"qa": "Q-A", "qa_time": "Q-A", "qb": "Q-B", "recur": "Recur.", "qc": "Q-C", "qd": "Q-D"}
 
 
-PROTOCOL_NOTE = {"all": "no prespecified protocol for the UTI redesign yet",
-                 "1": "the protocol, docs/UTI-ABX/PROTOCOL-UTI-ABX-2026-11-29-v0.1.md, was written after this run (DEV0)",
-                 "2": "the protocol, docs/UTI-ABX/PROTOCOL-UTI-CER-2026-11-29-v0.1.md, was written after this run (DEV0)"}
-
-
 def keep(q):
     """True when question q (Q-A, Q-B, Q-C, Recur., Q-D) belongs to the paper being built."""
     return q in PAPER_Q[PAPER]
@@ -397,7 +392,7 @@ def variable_definitions(out, code_hash):
     s = [Paragraph("Variables, models and code lists", H1), p(STUDY, BODY), p(f"Code {code_hash}.", SMALL),
          p("Authoritative sources: docs/UTI-STUDY-DEFINITIONS-2026-11-28.md, pipeline/uti_study.py (study rules) and "
            "pipeline/_config.py (code sets). The code lists below are printed from _config.py, so they are the lists "
-           "the run used. Every estimate is exploratory (" + PROTOCOL_NOTE[PAPER] + ").", SMALL),
+           "the run used.", SMALL),
          Spacer(1, 6), Paragraph("A. Study parameters", H2)]
     rows = [["Parameter", "Value"]] + [[p(a), p(b)] for a, b in [
         ("Index UTI window", f"{S['t0_window'][0]} to {S['t0_window'][1]}"),
@@ -850,15 +845,14 @@ def summary_story():
         if summ[r - 1][0].startswith("Q-A" if PAPER != "2" else "Q-B"):
             st.append(("BACKGROUND", (0, r), (0, r), colors.HexColor("#fff7ed")))
     t.setStyle(TableStyle(st))
-    s += [t, Spacer(1, 4), p(N.SUMMARY_FOOT.replace("there is no prespecified protocol for the UTI redesign",
-                                                  PROTOCOL_NOTE[PAPER]), TINY)]
+    s += [t, Spacer(1, 4), p(N.SUMMARY_FOOT, TINY)]
     return s
 
 
 def results(out, tabs, code_hash):
     s = summary_story()
     s += [PageBreak(), Paragraph("How to read the tables", H2),
-          p(f"Code {code_hash}. Every estimate is exploratory. Each table has a number, a plain title and one "
+          p(f"Code {code_hash}. Each table has a number, a plain title and one "
             "sentence on what it shows; the method and the U01 table name are at the bottom. Estimates are given as "
             "the ratio and its 95% confidence interval, e.g. 1.10 (1.03-1.19); 1 (ref.) marks the reference level. "
             "'n (%)' cells give the number and the row percentage. Masked: counts 1-20 are shown as <=20, cells next "

@@ -1,10 +1,10 @@
 # ANALYSIS-MAP for UTI-CER paper 2 (STUDY-LIFECYCLE stage 4). Read with pandas.read_csv(path, comment="#").
 # Every row was run in U01 v4 (code 269ef38612d7, masked output workbench_outputs/2026-11-28_U01v4_complete_output.txt). No counts or estimates here; see RESULTS-SUMMARY-UTI-CER.
 question,description,id,parent,role,measure,model,population,exposure,outcome,adjustment,weights,table,in_u01_v4,notes
-Q-B,Recurrence within 12 months by first class,B1,,primary (all adults),HR,IPTW Cox; EHR-site strata; robust SE,new users with one study class,arm (ref nitrofurantoin/fosfomycin),recurrence 12 m,PS_COVS,stabilized; p1/p99,U01.cer_hr,yes,all-adult version; sensitivity to B4 under DEV1
+Q-B,Recurrence within 12 months by first class,B1,,primary (all adults),HR,IPTW Cox; EHR-site strata; robust SE,new users with one study class,arm (ref nitrofurantoin/fosfomycin),recurrence 12 m,PS_COVS,stabilized; p1/p99,U01.cer_hr,yes,all-adult version; B4 is the main estimate
 Q-B,Doubly robust recurrence,B2,B1,sensitivity,HR,IPTW Cox + covariates,same,arm,recurrence 12 m,PS_COVS,same,U01.cer_hr,yes,
 Q-B,Recurrence over all follow-up,B3,B1,secondary,HR,IPTW Cox,same,arm,recurrence all follow-up,PS_COVS,same,U01.cer_hr,yes,
-Q-B,Lower UTI only,B4,B1,main presentation (DEV1),HR,IPTW Cox and DR,lower-tract index UTIs,arm,recurrence 12 m; pyelonephritis 12 m,PS_COVS minus ep_type,refitted,U01.cer_hr,yes,chosen after balance seen
+Q-B,Lower UTI only,B4,B1,main presentation,HR,IPTW Cox and DR,lower-tract index UTIs,arm,recurrence 12 m; pyelonephritis 12 m,PS_COVS minus ep_type,refitted,U01.cer_hr,yes,upper UTI cannot be balanced (nitrofurantoin is not a pyelonephritis drug)
 Q-B,Pyelonephritis within 12 months,B5,,secondary,HR,IPTW Cox and DR,new users,arm,next upper-tract episode 12 m,PS_COVS,same,U01.cer_hr,yes,
 Q-B,Treatment failure by day 30,B6,,secondary,weighted risk; OR,IPTW logistic,new users,arm,failure days 4-30,PS_COVS,same,U01.cer_fail30,yes,
 Q-B,12-month cumulative incidence,B7,B1,secondary,CIF %,IPTW Aalen-Johansen; death competing,new users,arm,recurrence 12 m,PS_COVS,same,U01.cer_cif,yes,

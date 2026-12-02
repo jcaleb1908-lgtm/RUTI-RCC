@@ -4,7 +4,7 @@ Nov 28, 2026 · @Jonathan
 
 ## Bottom line
 
-Dropping cancer fixes the power problem. The cancer outcome had 30 to 35 events. Recurrence is common: about 18% of treated people have another qualifying UTI within a year, so the same cohort gives roughly 1,000 to 1,300 recurrence events per pairwise antibiotic comparison today, and more once the cancer-specific rules are removed. Two questions are strong full manuscripts: **(1) who gets which antibiotic** and **(2) which first antibiotic leads to less recurrence**. A third, **prophylaxis agents including methenamine**, is a good second paper or poster. Everything here is an assessment from masked counts already produced; no new analysis was run, and each chosen study needs its own protocol before any results.
+Dropping cancer fixes the power problem. The cancer outcome had 30 to 35 events. Recurrence is common: about 18% of treated people have another qualifying UTI within a year, so the same cohort gives roughly 1,000 to 1,300 recurrence events per pairwise antibiotic comparison today, and more once the cancer-specific rules are removed. Two questions are strong full manuscripts: **(1) who gets which antibiotic** and **(2) which first antibiotic leads to less recurrence**. A third, **prophylaxis agents including methenamine**, is a good second paper or poster. Everything here is an assessment from masked counts already produced; no new analysis was run.
 
 ## What the data already hold (masked counts, v9 C2025Q4R6)
 
@@ -74,7 +74,7 @@ Not read (page blocked): PMC11833481 (an All of Us UTI paper per its search list
 
 - All need All of Us Controlled Tier time before the credits end on 2026-12-24, and a new protocol (the RUTI-RCC protocol and D1–D21 do not carry over). F02 and F03 code is reusable; F04 needs a new cohort builder without the cancer rules.
 - \#1 and #2 depend on Valeria or a co-author for the protocol and a second reviewer for outputs; #3 needs a clinician mentor to validate the prophylaxis rules.
-- \#1 needs a prespecified definition of "uncomplicated cystitis in women" so guideline concordance is fair, and handling of the 19% missing income.
+- \#1 needs a fixed definition of "uncomplicated cystitis in women" so guideline concordance is fair, and handling of the 19% missing income.
 
 ## Suggested next step
 

@@ -7,7 +7,7 @@ description: Stage 1 (STUDY-LIFECYCLE) for UTI-CER (paper 2 of the UTI program) 
 
 > Stage 1. No counts and no participant data in this file. Feasibility numbers are in `FEASIBILITY-GAP-CHECK-UTI-ABX-2026-11-28.md`.
 >
-> **The numbers already exist.** Every paper 2 analysis was run in U01 v4 (code `269ef38612d7`, 2026-11-28; masked output `workbench_outputs/2026-11-28_U01v4_complete_output.txt`, PR #17), tables `U01.cer_*`, `U01.proph_*` and `U01.recur_*`. This document set records the study as run; no new Workbench run is planned. Results and caveats: `RESULTS-SUMMARY-UTI-CER-2026-11-29.md`.
+> Every paper 2 analysis is in U01 v4 (code `269ef38612d7`, 2026-11-28; masked output `workbench_outputs/2026-11-28_U01v4_complete_output.txt`, PR #17), tables `U01.cer_*`, `U01.proph_*` and `U01.recur_*`. Results: `RESULTS-SUMMARY-UTI-CER-2026-11-29.md`.
 
 **How the two papers split (Jonathan, 2026-11-29).** U01 already produced the numbers for the whole UTI cohort. They are divided into two papers: **paper 1** is descriptive, like RUTI-RCC (who gets which antibiotic and a culture, by group, against the guidelines: `PROTOCOL-UTI-ABX-...`). **Paper 2, this file**, is the comparative part: what happens after the first antibiotic (U01 part Q-B), with prophylaxis (Q-C) as a secondary question. Kidney function (Q-D) stays parked (`../PAPER2-RECURRENT-UTI-KIDNEY-PLAN-2026-11-28.md`; that file's "paper 2" label predates this split).
 

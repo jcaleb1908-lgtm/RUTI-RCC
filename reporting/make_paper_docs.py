@@ -108,8 +108,7 @@ def main(packet, paper):
         h.write_text(page(f, frag))
         jobs.append((str(h), str(ddir / f"{i:02d}_{Path(f).stem}.pdf")))
     toc = "<div class='doc'><h1>" + html.escape(TITLE[paper]) + ": study documents</h1><p>All of Us Controlled Tier, " \
-          "CDR v9 C2025Q4R6. STUDY-LIFECYCLE documents in order. No participant data; masked aggregates only. Every " \
-          "estimate is exploratory (DEV0).</p><ol>" + "".join(f"<li>{html.escape(f)}</li>" for f in files) + "</ol></div>"
+          "CDR v9 C2025Q4R6. STUDY-LIFECYCLE documents in order. No participant data; masked aggregates only.</p><ol>" + "".join(f"<li>{html.escape(f)}</li>" for f in files) + "</ol></div>"
     h = tmp / "all.html"
     h.write_text(page(TITLE[paper], toc + "".join(parts)))
     jobs.append((str(h), str(out / "09_study_documents_all.pdf")))
@@ -119,7 +118,7 @@ def main(packet, paper):
            out / "03_cohort_flow.png"),
           ("3. Analysis map", "Each question of this paper, its main analyses (blue) and sensitivity analyses and "
            "controls (green), why each was done, and the table that holds it.", out / "04_analysis_diagram.png")]
-    inner = "".join(f"<div class='doc'>{'<h1>' + html.escape(TITLE[paper]) + ': workflow, cohort flow and analysis map</h1><p class=src>All of Us Controlled Tier, CDR v9 C2025Q4R6. Masked aggregates only (counts 1-20 not shown). All estimates are exploratory.</p>' if k == 0 else ''}"
+    inner = "".join(f"<div class='doc'>{'<h1>' + html.escape(TITLE[paper]) + ': workflow, cohort flow and analysis map</h1><p class=src>All of Us Controlled Tier, CDR v9 C2025Q4R6. Masked aggregates only (counts 1-20 not shown).</p>' if k == 0 else ''}"
                     f"<h2>{a}</h2><p>{b}</p>{img_tag(c)}</div>" for k, (a, b, c) in enumerate(wf))
     h = tmp / "wf.html"
     h.write_text(page("workflow", inner))

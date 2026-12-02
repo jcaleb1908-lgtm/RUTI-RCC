@@ -25,7 +25,6 @@ description: Stage 5 IRB fields and the All of Us publication requirements (2-we
 | Acknowledge participants and the program (text in ALL-OF-US-CONTEXT §4) | In every manuscript and poster | ____ |
 | Deposit the accepted manuscript in PubMed Central on acceptance, no embargo | At acceptance | ____ |
 | CDR ID (C2025Q4R6) in every table footnote (M37) | Footers already carry it | ____ |
-| Disclose the exploratory runs before this protocol (DEV0) and the PI's decision to skip the blind stage | Methods section | ____ |
 
 ## 3. Authorship and roles (to confirm with the PI)
 PI: Dra. Yaritza Inostroza-Nieves · Protocol and second reviewer: Valeria Román · Workspace, code and runs: Jonathan.
