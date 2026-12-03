@@ -388,6 +388,15 @@ def _codes(v):
 
 
 def variable_definitions(out, code_hash):
+    """01_variable_definitions.pdf (A-G), plus 01a (A-B: parameters and variables) and 01b (C-G: covariates,
+    models, code lists) for the one-file PDF, which puts the measures document's variable table between them."""
+    ab, cg = _defs_story(code_hash)
+    doc(out / "01_variable_definitions.pdf", ab + [PageBreak()] + cg)
+    doc(out / "01a_parameters_and_variables.pdf", _defs_story(code_hash)[0])
+    doc(out / "01b_covariates_models_code_lists.pdf", _defs_story(code_hash)[1])
+
+
+def _defs_story(code_hash):
     S = U.SPEC
     s = [Paragraph("Variables, models and code lists", H1), p(STUDY, BODY), p(f"Code {code_hash}.", SMALL),
          p("Authoritative sources: docs/UTI-STUDY-DEFINITIONS-2026-11-28.md, pipeline/uti_study.py (study rules) and "
@@ -416,7 +425,8 @@ def variable_definitions(out, code_hash):
     rows = [["Variable", "Role", "Definition", "Source (OMOP)"]]
     rows += [[p(a), p(b), p(c), p(d)] for a, b, c, d in VARIABLES if keep_text(a + " " + b)]
     s.append(styled_table(rows, [1.4 * inch, 1.0 * inch, 3.6 * inch, 1.5 * inch]))
-    s += [PageBreak(), Paragraph("C. Covariates (propensity score and adjustment)", H2),
+    ab, s = s, []
+    s += [Paragraph("C. Covariates (propensity score and adjustment)", H2),
           p("The Q-B propensity model uses all of these; Q-C leaves out setting, UTI type, culture and complicated "
             "(they describe the index UTI, not the prophylaxis start); Q-D adds the number of eGFR tests in the 2 "
             "years before the landmark. Q-A models use sex, age group, race and ethnicity, income, education, "
@@ -472,7 +482,7 @@ def variable_definitions(out, code_hash):
                  "120 d with no UTI code within +/-3 d; (c) a long-term antibiotic code with a prescription within "
                  "90 d.", TINY)])
     s.append(styled_table(rows, [0.9 * inch, 2.0 * inch, 4.6 * inch]))
-    doc(out / "01_variable_definitions.pdf", s)
+    return ab, s
 
 
 # ------------------------------------------------------------------------------------------------- 02
@@ -849,16 +859,42 @@ def summary_story():
     return s
 
 
-def results(out, tabs, code_hash):
-    s = summary_story()
-    s += [PageBreak(), Paragraph("How to read the tables", H2),
-          p(f"Code {code_hash}. Each table has a number, a plain title and one "
+# Figures shown inside their question's results section (the cohort flow and analysis map are methods figures).
+SECTION_FIGS = {"qa": ["fig3_concordance_uncomplicated", "fig5_forest_nonfirstline"], "qa_time": ["fig4_trend_uncomplicated"],
+                "qb": ["fig6_forest_qb"], "recur": ["fig7_forest_recurrence"], "qc": ["fig8_forest_prophylaxis"]}
+FIG_START = 4   # figures 1-3 are the code workflow, analysis map and cohort flow (methods and cohort chapters)
+
+
+def figure_flowables(png, num, caption):
+    from reportlab.platypus import Image
+    img = Image(str(png))
+    w = 9.6 * inch
+    h = img.imageHeight * w / img.imageWidth
+    if h > 6.2 * inch:
+        h = 6.2 * inch
+        w = img.imageWidth * h / img.imageHeight
+    img.drawWidth, img.drawHeight = w, h
+    return [CondPageBreak(h + 0.9 * inch), rich(f"[b]Figure {num}.[/b] " + caption, FIND), Spacer(1, 4), img,
+            Spacer(1, 12)]
+
+
+def how_to_read(code_hash):
+    return (f"Code {code_hash}. Each table has a number, a plain title and one "
             "sentence on what it shows; the method and the U01 table name are at the bottom. Estimates are given as "
             "the ratio and its 95% confidence interval, e.g. 1.10 (1.03-1.19); 1 (ref.) marks the reference level. "
             "'n (%)' cells give the number and the row percentage. Masked: counts 1-20 are shown as <=20, cells next "
-            "to them are hidden, and a ratio, risk or CIF is shown only when each compared group has >= 21 events.",
-            BODY9)]
-    qn = 0
+            "to them are hidden, and a ratio, risk or CIF is shown only when each compared group has >= 21 events.")
+
+
+def results(out, tabs, code_hash, captions=None):
+    """05_results_by_question.pdf (whole), plus the pieces the one-file PDF orders: 05_summary.pdf,
+    05_section_<key>.pdf (each question's tables, then its figures), 05_sections.txt and 05_how_to_read.txt."""
+    cap = dict(captions or [])
+    figdir = out / "08_figure_pack"
+    doc(out / "05_summary.pdf", summary_story(), land=True)
+    (out / "05_how_to_read.txt").write_text(how_to_read(code_hash))
+    s = summary_story() + [PageBreak(), Paragraph("How to read the tables", H2), p(how_to_read(code_hash), BODY9)]
+    qn, fn, order = 0, FIG_START, []
     for sec, lead, tids in SECTIONS:
         if lead and not keep(LEAD_Q[lead]):
             continue
@@ -866,11 +902,23 @@ def results(out, tabs, code_hash):
         if not have:
             continue
         qn += 1
-        s += [PageBreak() if qn > 1 else Spacer(1, 10), Paragraph(f"{qn}. {sec}", H2)]
-        if lead:
-            s.append(rich(N.QUESTION_LEAD[lead], LEAD))
-        for i, t in enumerate(have, 1):
-            s += tab_block(t, tabs[f"U01.{t}"], f"{qn}.{i}")
+        figs = [f for f in SECTION_FIGS.get(lead, []) if f in cap and (figdir / f"{f}.png").exists()]
+
+        def part(qn=qn, sec=sec, lead=lead, have=have, figs=figs, fn=fn):   # fresh flowables for each document
+            out_ = [Paragraph(f"{qn}. {sec}", H2)]
+            if lead:
+                out_.append(rich(N.QUESTION_LEAD[lead], LEAD))
+            for i, t in enumerate(have, 1):
+                out_ += tab_block(t, tabs[f"U01.{t}"], f"{qn}.{i}")
+            for k, f in enumerate(figs):
+                out_ += figure_flowables(figdir / f"{f}.png", fn + k, cap[f])
+            return out_
+        key = lead or "disclosure"
+        doc(out / f"05_section_{key}.pdf", part(), land=True)
+        order.append(f"{key}\t{qn}. {sec}")
+        s += [PageBreak() if qn > 1 else Spacer(1, 10)] + part()
+        fn += len(figs)
+    (out / "05_sections.txt").write_text("\n".join(order) + "\n")
     doc(out / "05_results_by_question.pdf", s, land=True)
 
 
@@ -903,6 +951,7 @@ def main(all_tables, out_dir, paper="all"):
     PAPER = str(paper)
     STUDY = PAPER_STUDY.get(PAPER, STUDY)
     MP.STUDY = STUDY
+    MP.PAGE_NUMBERS = False
     out = Path(out_dir); out.mkdir(parents=True, exist_ok=True)
     figdir = out / "08_figure_pack"; figdir.mkdir(exist_ok=True)
     txt = Path(all_tables).read_text()
@@ -925,7 +974,7 @@ def main(all_tables, out_dir, paper="all"):
             (figdir / f"{name}.{ext}").write_bytes((out / f"{src}.{ext}").read_bytes())
         captions.append((name, cap))
     figures(tabs, figdir, captions)
-    results(out, tabs, code_hash)
+    results(out, tabs, code_hash, captions)
     notebook(out)
     irb(out)
     (figdir / "CAPTIONS.md").write_text("# Figure pack: names and captions\n\n"

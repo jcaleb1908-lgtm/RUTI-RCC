@@ -38,7 +38,7 @@ No class differs from the reference (all CIs include 1; e.g. TMP-SMX DR 0.68, 0.
 
 ## 5. Balance and controls (`U01.cer_balance`, `U01.cer_controls`)
 - All adults: after weighting the worst term was upper vs lower UTI (max |SMD| 0.14–0.16), because nitrofurantoin is not given for pyelonephritis. In lower-UTI-only models every term was ≤ 0.1 (max 0.05–0.06). **Report the lower-UTI-only models as the main result.**
-- Positive controls failed: C. difficile had < 21 events in an arm for every contrast (not estimable); tendon injury within 12 months for fluoroquinolone was HR 0.61 (0.35–1.08), the wrong direction. The data cannot show that the model detects a known drug harm.
+- Positive controls failed: C. difficile had < 21 events in an arm for every contrast (not estimable); tendon injury within 12 months for fluoroquinolone was HR 0.61 (0.34–1.08), the wrong direction. The data cannot show that the model detects a known drug harm.
 - Negative control (cataract within 12 months): HRs 0.84–1.04, all CIs include 1. No sign of differential care contact.
 
 ## 6. Effect modification, 12-month recurrence (`U01.cer_hr_strata`)

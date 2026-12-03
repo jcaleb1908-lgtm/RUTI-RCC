@@ -110,6 +110,9 @@ def p(text, style=SMALL):
     return Paragraph(str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"), style)
 
 
+PAGE_NUMBERS = True   # make_packet_uti sets False: the one-file PDF stamps its own page numbers
+
+
 def doc(path, story, land=False):
     d = SimpleDocTemplate(str(path), pagesize=landscape(letter) if land else letter, leftMargin=0.5 * inch,
                           rightMargin=0.5 * inch, topMargin=0.5 * inch, bottomMargin=0.5 * inch, title=path.stem)
@@ -117,7 +120,8 @@ def doc(path, story, land=False):
     def foot(c, dd):
         c.saveState(); c.setFont("Helvetica", 7); c.setFillColor(colors.HexColor(MUTED))
         c.drawString(0.5 * inch, 0.3 * inch, f"{STUDY} | masked aggregates only (counts 1-20 shown as <=20)")
-        c.drawRightString(dd.pagesize[0] - 0.5 * inch, 0.3 * inch, f"page {dd.page}")
+        if PAGE_NUMBERS:
+            c.drawRightString(dd.pagesize[0] - 0.5 * inch, 0.3 * inch, f"page {dd.page}")
         c.restoreState()
     d.build(story, onFirstPage=foot, onLaterPages=foot)
 
