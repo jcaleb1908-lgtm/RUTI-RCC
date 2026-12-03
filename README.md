@@ -10,6 +10,8 @@
 
 **UTI-ABX documents (2026-11-29).** The study lifecycle set for paper 1 (who gets which antibiotic) is in [`docs/UTI-ABX/`](docs/UTI-ABX/README.md): concept, literature review, limitations, protocol v1.0 (signed by the PI 2026-12-02; paper 2 protocol v1.0 signed the same day), measures, analysis map, DAG, data and disclosure plan, IRB and publication record, amendments and run log.
 
+**Reviewer set (2026-12-03).** `reporting/make_raw_tables_pdf.py` prints every masked table of the U01 v4 run (56 U01 tables for both projects, plus the 31 F00-F03 tables of the cohort build) exactly as written, grouped by project. `reporting/make_review_notebook.py` writes a notebook with the complete code of version `269ef38612d7` (one cell per file, SHA-256 and fingerprint check) that runs F00-F03 and U01 in a workspace (`STAGE = "uti_full"`, nothing deleted) and compares the new tables with the published ones, table by table. Both read `workbench_outputs/2026-11-28_U01v4_complete_output.txt`; the notebook builder refuses to run if `pipeline/` changed.
+
 This README is the only notes file: facts, decisions (D#), open items (O#) and limitations (L#).
 
 ---
