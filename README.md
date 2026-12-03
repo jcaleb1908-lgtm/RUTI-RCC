@@ -8,6 +8,10 @@
 
 **Redesign 2026-11-28 (PI and group meeting): kidney cancer dropped; the study is now UTI, recurrence and antibiotics.** One cell, `pipeline/U01_uti_study.py` (definitions in `pipeline/uti_study.py` and [`docs/UTI-STUDY-DEFINITIONS-2026-11-28.md`](docs/UTI-STUDY-DEFINITIONS-2026-11-28.md)), builds the incident-UTI cohort and every table in one run from the saved F02/F03 state: who gets which antibiotic and a urine culture vs the guidelines (Q-A), which first antibiotic leads to less failure and recurrence (Q-B), prophylaxis agents and breakthrough UTI (Q-C), recurrent UTI and kidney function (Q-D), and who has a recurrence, each overall and by sex, race and ethnicity, Hispanic origin, age, income, education and insurance. No blinding or staged gate (PI decision); every estimate is exploratory. Run it with `STAGE = "uti"` in `RUN_IN_WORKBENCH.py` (reuses the latest run folder) or `STAGE = "uti_full"` (new run folder, F00–F03 first).
 
+**UTI-ABX documents (2026-11-29).** The study lifecycle set for paper 1 (who gets which antibiotic) is in [`docs/UTI-ABX/`](docs/UTI-ABX/README.md): concept, literature review, limitations, protocol v1.0 (signed by the PI 2026-12-02; paper 2 protocol v1.0 signed the same day), measures, analysis map, DAG, data and disclosure plan, IRB and publication record, amendments and run log.
+
+**Reviewer set (2026-12-03).** `reporting/make_raw_tables_pdf.py` prints every masked table of the U01 v4 run (56 U01 tables for both projects, plus the 31 F00-F03 tables of the cohort build) exactly as written, grouped by project. `reporting/make_review_notebook.py` writes a notebook with the complete code of version `269ef38612d7` (one cell per file, SHA-256 and fingerprint check) that runs F00-F03 and U01 in a workspace (`STAGE = "uti_full"`, nothing deleted) and compares the new tables with the published ones, table by table. Both read `workbench_outputs/2026-11-28_U01v4_complete_output.txt`; the notebook builder refuses to run if `pipeline/` changed.
+
 This README is the only notes file: facts, decisions (D#), open items (O#) and limitations (L#).
 
 ---
@@ -95,6 +99,17 @@ print("Saved:", out, "| F00-F10 tables:", sum(txt.count(f"\n--- F{i:02d}.") for 
 Every table now ends with a `Method:` line: what the table or model is, what it accounts for and why it was produced. Each run also writes an **unmasked** copy of every table to `runs/<run>/internal_unmasked/ALL_TABLES_UNMASKED_WORKBENCH_ONLY.txt`, for manual review inside the Workbench. That file never leaves the Workbench: it is not downloaded, not sent to Claude and not committed (All of Us dissemination policy, counts 1–20).
 
 If the run stops because the F03 state is missing, change `STAGE` to `"uti_full"` in `RUN_IN_WORKBENCH.py` (rebuilds F00–F03 first; longer).
+
+### 2.2 Reviewer notebook (reproduces both projects' tables)
+
+`UTI-PROGRAM-Reviewer-notebook-U01v4.ipynb` (built by `reporting/make_review_notebook.py`) holds the complete code of version `269ef38612d7` and needs no Git resource.
+
+1. JupyterLab file browser: Upload (arrow-up icon), choose `UTI-PROGRAM-Reviewer-notebook-U01v4.ipynb`, and open it. Raise the app's autostop first (F02 and F03 take the longest).
+2. Section 1 already holds this workspace's values (`CDR = "wb-silky-artichoke-2408.C2025Q4R6"`, `BUCKET = "ruti_runs"`); a reviewer in another workspace changes those two lines.
+3. Run > Run All Cells. Section 3 must print `Code fingerprint: 269ef38612d7` and `All 20 files match the published version.`; section 5 prints the table counts (published: 56 U01, 31 F00-F03); section 6 prints the comparison with the published tables.
+4. Download `REVIEW_TABLES_U01v4.txt` from the home folder (right-click > Download) and send it with the printed output of sections 3, 5 and 6. Never download `internal_unmasked/` or `state/`.
+
+The run makes a new run folder and deletes nothing (`CLEAN_OUTPUTS = False`).
 
 ## 3. Decisions (PI, protocol §16)
 

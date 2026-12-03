@@ -1,0 +1,56 @@
+# DAG for UTI-ABX paper 1 (dagitty syntax), 2026-11-29.
+# Descriptive disparities question: group -> prescribing. Site, year and setting describe where and when care happened.
+# Clinical factors (allergy, CKD, diabetes, prior antibiotics) are partly downstream of group (past care), so they are
+# NOT in the primary set; they enter the secondary clinical-adjusted model A10 only.
+dag {
+  RaceEthnicity [exposure]
+  HispanicOrigin [exposure]
+  Income [exposure]
+  Education [exposure]
+  Insurance [exposure]
+  Age
+  Sex
+  IndexYear
+  Setting
+  EHRSite
+  PenicillinAllergy
+  CKD_eGFR
+  Diabetes
+  PriorAntibiotics
+  UTIType
+  Resistance [latent]
+  OutsideCare [latent]
+  NonFirstLine [outcome]
+  RaceEthnicity -> EHRSite
+  RaceEthnicity -> Insurance
+  RaceEthnicity -> Income
+  HispanicOrigin -> EHRSite
+  Income -> Insurance
+  Education -> Income
+  Insurance -> EHRSite
+  Insurance -> Setting
+  Age -> Insurance
+  Age -> CKD_eGFR
+  EHRSite -> NonFirstLine
+  IndexYear -> NonFirstLine
+  Setting -> NonFirstLine
+  RaceEthnicity -> PriorAntibiotics
+  Insurance -> PriorAntibiotics
+  PriorAntibiotics -> PenicillinAllergy
+  PriorAntibiotics -> Resistance
+  Resistance -> NonFirstLine
+  PenicillinAllergy -> NonFirstLine
+  CKD_eGFR -> NonFirstLine
+  Diabetes -> NonFirstLine
+  RaceEthnicity -> Diabetes
+  UTIType -> NonFirstLine
+  OutsideCare -> NonFirstLine
+  Insurance -> OutsideCare
+  RaceEthnicity -> NonFirstLine
+  Income -> NonFirstLine
+  Education -> NonFirstLine
+  Insurance -> NonFirstLine
+  Age -> NonFirstLine
+}
+# Primary set (A3): the other group variables + IndexYear + Setting + EHRSite. UTIType is fixed by restricting to lower-tract uncomplicated cystitis.
+# Secondary set (A10): primary + PenicillinAllergy + CKD_eGFR + Diabetes + PriorAntibiotics.

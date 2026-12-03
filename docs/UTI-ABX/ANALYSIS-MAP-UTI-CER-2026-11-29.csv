@@ -1,0 +1,22 @@
+# ANALYSIS-MAP for UTI-CER paper 2 (STUDY-LIFECYCLE stage 4). Read with pandas.read_csv(path, comment="#").
+# Every row was run in U01 v4 (code 269ef38612d7, masked output workbench_outputs/2026-11-28_U01v4_complete_output.txt). No counts or estimates here; see RESULTS-SUMMARY-UTI-CER.
+question,description,id,parent,role,measure,model,population,exposure,outcome,adjustment,weights,table,in_u01_v4,notes
+Q-B,Recurrence within 12 months by first class,B1,,primary (all adults),HR,IPTW Cox; EHR-site strata; robust SE,new users with one study class,arm (ref nitrofurantoin/fosfomycin),recurrence 12 m,PS_COVS,stabilized; p1/p99,U01.cer_hr,yes,all-adult version; B4 is the main estimate
+Q-B,Doubly robust recurrence,B2,B1,sensitivity,HR,IPTW Cox + covariates,same,arm,recurrence 12 m,PS_COVS,same,U01.cer_hr,yes,
+Q-B,Recurrence over all follow-up,B3,B1,secondary,HR,IPTW Cox,same,arm,recurrence all follow-up,PS_COVS,same,U01.cer_hr,yes,
+Q-B,Lower UTI only,B4,B1,main presentation,HR,IPTW Cox and DR,lower-tract index UTIs,arm,recurrence 12 m; pyelonephritis 12 m,PS_COVS minus ep_type,refitted,U01.cer_hr,yes,upper UTI cannot be balanced (nitrofurantoin is not a pyelonephritis drug)
+Q-B,Pyelonephritis within 12 months,B5,,secondary,HR,IPTW Cox and DR,new users,arm,next upper-tract episode 12 m,PS_COVS,same,U01.cer_hr,yes,
+Q-B,Treatment failure by day 30,B6,,secondary,weighted risk; OR,IPTW logistic,new users,arm,failure days 4-30,PS_COVS,same,U01.cer_fail30,yes,
+Q-B,12-month cumulative incidence,B7,B1,secondary,CIF %,IPTW Aalen-Johansen; death competing,new users,arm,recurrence 12 m,PS_COVS,same,U01.cer_cif,yes,
+Q-B,Uncomplicated cystitis women 18-64,B8,,secondary,OR; HR,IPTW logistic and Cox,uncomplicated cystitis women 18-64,arm,failure; recurrence; pyelonephritis,PS_COVS,refitted,U01.cer_uncomp,yes,
+Q-B,Recurrence by stratum,B9,B1,effect modification (descriptive),HR,IPTW Cox per stratum,each level of sex; race and ethnicity; Hispanic origin; age; income; education; insurance,arm,recurrence 12 m,PS_COVS,refitted per stratum,U01.cer_hr_strata,yes,no interaction test
+Q-B,Covariate balance,B10,B1,diagnostic,SMD,—,new users; lower only,arm,—,—,same,U01.cer_balance,yes,target |SMD| <= 0.1
+Q-B,Control outcomes,B11,B1,diagnostic,HR,IPTW Cox,new users without prior event,arm,C. difficile 90 d and 12 m; tendon 90 d and 12 m; cataract 12 m,PS_COVS,same,U01.cer_controls,yes,positive controls not estimable or wrong direction
+Q-B,Table 1 and arms by stratifier,B12,,descriptive,n; %,—,new users,arm,—,—,—,U01.cer_table1; U01.cer_arms; U01.cer_flow; U01.cer_rates,yes,
+Q-C,Breakthrough UTI on treatment,C1,,secondary,HR,IPTW Cox; site strata; DR,first prophylaxis period after the index UTI,agent (ref nitrofurantoin),breakthrough on treatment,PS_COVS,stabilized; p1/p99,U01.proph_hr,yes,
+Q-C,Breakthrough UTI 12 months ITT,C2,C1,secondary,HR,IPTW Cox; DR,same,agent,breakthrough 12 m,PS_COVS,same,U01.proph_hr,yes,
+Q-C,Without periods starting at a UTI code,C3,C1,sensitivity,HR,IPTW Cox,periods not within 7 d of a UTI code,agent,breakthrough on treatment and 12 m,PS_COVS,same,U01.proph_hr,yes,
+Q-C,Controls and balance,C4,C1,diagnostic,HR; SMD,IPTW Cox,same,agent,cataract; C. difficile,PS_COVS,same,U01.proph_hr; U01.proph_balance,yes,methenamine poorly balanced
+Q-C,Who gets prophylaxis,C5,,descriptive,row %,—,adults with recurrence in year 1,stratifiers,prophylaxis within 2 y,—,—,U01.proph_who; U01.proph_flow; U01.proph_rates,yes,
+Q-R,Recurrence by group,R1,,descriptive,row %,—,all treated adults,stratifiers,recurrence 12 m,—,—,U01.recur_strata,yes,
+Q-R,Recurrence predictors,R2,R1,secondary,HR,Cox; site strata; robust SE,all treated adults,sex; age; race and ethnicity; income; education; insurance,recurrence 12 m,mutual + index year; diabetes; stones; CKD; immunosuppression; complicated; prior UTI,—,U01.recur_predictors,yes,

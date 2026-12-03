@@ -51,10 +51,10 @@ SUMMARY = [
      "6.9% beta-lactam. 12-month recurrence was {{10-14% lower}} with the other classes: HR 0.90 (0.81-1.00) "
      "TMP-SMX, 0.91 (0.83-1.01) fluoroquinolone, 0.89 (0.80-0.98) beta-lactam (doubly robust 0.87-0.90; lower UTI "
      "only 0.86-0.89). Over all follow-up there is {{no difference (HR about 0.98)}}. Cataract, the negative "
-     "control, is null.",
+     "control, is null (HRs 0.84-1.04).",
      "Nitrofurantoin/fosfomycin fail a little more often in the first month and the next UTI comes slightly sooner, "
-     "but the long-run recurrence risk is the same. The benefit is small and must be weighed against fluoroquinolone "
-     "harm and resistance. Exploratory: needs careful framing."),
+     "but the long-run recurrence risk is the same. The 12-month benefit is small (10-14%) and is weighed against "
+     "fluoroquinolone harm and resistance, which this data cannot measure (tables 1.3, 1.5 and 1.7 say why)."),
     ("Who has a recurrence?",
      "Share with a recurrence within 12 months and a mutually adjusted Cox model (site strata).",
      "{{18.7%}} had a recurrence within 12 months. Risk was higher with {{Medicaid (HR 1.18)}}, Medicare (1.13), "
@@ -69,8 +69,8 @@ SUMMARY = [
      "(HR 0.66, 0.51-0.85)}} and {{cephalexin (HR 0.64, 0.48-0.86)}} than on nitrofurantoin; 12-month ITT 0.72 and "
      "0.62. Results hold without periods that start at a UTI code and the cataract control is null. Methenamine "
      "(n = 104) could not be balanced (max SMD 0.35) and is not interpretable.",
-     "Nitrofurantoin, the usual choice, did worst. This conflicts with the guideline preference and needs "
-     "confirmation; resistance and adverse effects were not measured."),
+     "Nitrofurantoin, the usual choice, had the most breakthrough UTIs; trimethoprim and cephalexin about a third "
+     "fewer. Resistance and adverse effects are not in the data (table 3.4 says why)."),
     ("Q-D (paper 2, parked). Is recurrent UTI linked to kidney decline?",
      "Landmark at 1 year after the index UTI (n = 29,116); IPTW Cox, weights include eGFR testing intensity.",
      "Recurrent UTI in the first year ({{13.8%}}) was linked to new eGFR < 60 or CKD ({{HR 1.15, 1.04-1.28}}) and "
@@ -79,7 +79,7 @@ SUMMARY = [
      "A modest link that may partly reflect more contact with care. Kept for a second paper."),
 ]
 
-SUMMARY_FOOT = ("All estimates are exploratory: there is no prespecified protocol for the UTI redesign. PR = adjusted "
+SUMMARY_FOOT = ("PR = adjusted "
                 "prevalence ratio; OR = odds ratio; HR = hazard ratio; IPTW = inverse probability of treatment "
                 "weighting; CI = 95% confidence interval. Counts 1-20 are not shown (All of Us policy).")
 
@@ -168,26 +168,34 @@ FINDINGS = {
     "cer_rates": ("Events by first antibiotic class (unweighted)",
                   "Raw 12-month recurrence rates are similar, 18.3-19.9 per 100 person-years."),
     "cer_fail30": ("Treatment failure by day 30 (IPTW)",
-                   "9.4% with nitrofurantoin/fosfomycin; OR 0.69 TMP-SMX, 0.52 fluoroquinolone, 0.72 beta-lactam."),
+                   "9.4% with nitrofurantoin/fosfomycin; OR 0.69 TMP-SMX, 0.52 fluoroquinolone, 0.72 beta-lactam. "
+                   "Failure is any new urinary antibiotic or upper-UTI code on days 4-30, so a planned second "
+                   "prescription after a short first-line course (single-dose fosfomycin, 5-day nitrofurantoin) "
+                   "also counts; course length is not recorded (days supply mostly missing)."),
     "cer_cif": ("12-month cumulative incidence of recurrence (IPTW, death competing)",
                 "18.7% nitrofurantoin/fosfomycin vs 16.7-17.4% with the other classes."),
     "cer_hr": ("Hazard ratios vs nitrofurantoin/fosfomycin (IPTW Cox)",
                "12-month recurrence 10-14% lower with each other class, in every method; no difference over all "
-               "follow-up; pyelonephritis not different."),
+               "follow-up; pyelonephritis not different. The lower-UTI-only rows are the main estimate: "
+               "nitrofurantoin is not a pyelonephritis drug, so upper UTIs cannot be balanced between arms "
+               "(table 1.6)."),
     "cer_balance": ("Covariate balance after weighting",
                     "Balance is good in lower UTI (max SMD <= 0.06). With upper UTI included one term stays above "
                     "0.1 (upper UTI), so the lower-UTI-only rows are the cleanest."),
     "cer_controls": ("Control outcomes",
-                     "Cataract (negative control) is null. Tendon injury with fluoroquinolones points the expected "
-                     "way (0.61, CI includes 1); C. difficile had too few events to show."),
+                     "Cataract (negative control) is null (0.84-1.04), so the arms had similar contact with care. "
+                     "The positive controls could not show a known drug harm: C. difficile had < 21 events in an "
+                     "arm, and tendon injury with fluoroquinolones was 0.61 (0.34-1.08), not the raised risk "
+                     "expected. The recurrence HRs are therefore stated as associations between the first drug "
+                     "and recurrence, not as proof that the drug caused the difference."),
     "cer_uncomp": ("Q-B in uncomplicated cystitis only",
                    "Failure ORs 0.71, 0.46 and 0.67; recurrence HR 0.82 for beta-lactams (0.71-0.96), the others "
                    "near 0.90 with CIs including 1."),
     "cer_hr_strata": ("Q-B within each stratum (weights refitted)",
                       "Most strata point the same way as the overall result, with wide CIs. A few are clearly below 1: "
                       "TMP-SMX with Medicaid (0.74) and income < 25k (0.74), fluoroquinolone in NH Black adults "
-                      "(0.70). 87 of 126 HRs are shown; the rest have < 21 events in an arm. Many tests: read as "
-                      "hypotheses."),
+                      "(0.70). 87 of 126 HRs are shown; the rest have < 21 events in an arm. Descriptive: with 126 "
+                      "stratum estimates and no interaction test, a few CIs excluding 1 are expected by chance."),
     "recur_strata": ("Recurrence within 12 months by stratifier",
                      "18.7% overall; 16.5% private vs 19.8% Medicaid and 20.0% Medicare; 16.1% NH Black."),
     "recur_predictors": ("Who has a recurrence: adjusted hazard ratios",
@@ -201,8 +209,10 @@ FINDINGS = {
     "proph_rates": ("Breakthrough UTI by prophylaxis agent (unweighted)",
                     "On treatment: 98.6 per 100 person-years with nitrofurantoin vs 56.9 with trimethoprim."),
     "proph_hr": ("Breakthrough UTI hazard ratios vs nitrofurantoin (IPTW Cox)",
-                 "Trimethoprim 0.66 and cephalexin 0.64 on treatment; similar in every sensitivity row; methenamine "
-                 "not interpretable."),
+                 "Trimethoprim 0.66 and cephalexin 0.64 on treatment; similar in every sensitivity row. Methenamine "
+                 "is not interpreted: only 104 people and the weights could not balance it (max SMD 0.35, "
+                 "table 3.5). Nitrofurantoin periods more often start at a UTI code (29%), which may be "
+                 "repeated treatment; the result holds without those periods."),
     "proph_balance": ("Covariate balance after weighting (Q-C)",
                       "Good for trimethoprim and cephalexin (max SMD 0.03); poor for methenamine (0.35, 16 terms "
                       "over 0.1)."),

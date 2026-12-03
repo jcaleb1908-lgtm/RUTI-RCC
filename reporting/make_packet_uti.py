@@ -1,6 +1,9 @@
 """Build the STUDY-LIFECYCLE final deliverable set for the UTI study (U01) from the masked complete tables file.
 
-    python reporting/make_packet_uti.py <COMPLETE_TABLES.txt> <out_dir>
+    python reporting/make_packet_uti.py <COMPLETE_TABLES.txt> <out_dir> [all|1|2]
+
+The optional third argument builds one paper's packet: 1 = UTI-ABX (who gets which antibiotic, Q-A),
+2 = UTI-CER (first antibiotic vs recurrence Q-B, prophylaxis Q-C, who has a recurrence). Default: all questions.
 
 Writes (out_dir):
   01_variable_definitions.pdf        every variable, every covariate, every model, and the full code lists
@@ -44,14 +47,29 @@ import uti_study as U  # noqa: E402
 
 STUDY = "UTI, recurrence and antibiotics in All of Us (CDR v9 C2025Q4R6)"
 MP.STUDY = STUDY
+PAPER = "all"
+PAPER_STUDY = {"1": "UTI-ABX paper 1: who gets which antibiotic for a UTI in All of Us (CDR v9 C2025Q4R6)",
+               "2": "UTI-CER paper 2: which first antibiotic leads to less UTI recurrence in All of Us (CDR v9 C2025Q4R6)"}
+PAPER_Q = {"all": {"Q-A", "Q-B", "Q-C", "Recur.", "Q-D"}, "1": {"Q-A"}, "2": {"Q-B", "Q-C", "Recur."}}
+LEAD_Q = {"qa": "Q-A", "qa_time": "Q-A", "qb": "Q-B", "recur": "Recur.", "qc": "Q-C", "qd": "Q-D"}
+
+
+def keep(q):
+    """True when question q (Q-A, Q-B, Q-C, Recur., Q-D) belongs to the paper being built."""
+    return q in PAPER_Q[PAPER]
+
+
+def keep_text(t):
+    """For text rows tagged with a question (e.g. 'Outcome (Q-B)'): keep untagged rows and rows of this paper."""
+    tags = re.findall(r"Q-[A-D]", t) + (["Recur."] if "predictors" in t else [])
+    return not tags or any(keep(x) for x in tags)
 p, styled_table, doc, H1, H2, SMALL, TINY, BODY = MP.p, MP.styled_table, MP.doc, MP.H1, MP.H2, MP.SMALL, MP.TINY, MP.BODY
 INK, MUTED, ACCENT, ACCENT2 = MP.INK, MP.MUTED, MP.ACCENT, MP.ACCENT2
 GREY = "#9ca3af"
-HL = "#b45309"            # highlight colour for key numbers
+HL = INK                  # key numbers: bold, same colour as the text (formal document)
 H3 = MP.SS["Heading3"]
 BODY9 = ParagraphStyle("body9", parent=BODY, fontSize=9, leading=11.5)
-LEAD = ParagraphStyle("lead", parent=BODY, fontSize=9, leading=11.5, textColor=INK, backColor="#f1f5f9",
-                      borderPadding=5, spaceBefore=4, spaceAfter=8)
+LEAD = ParagraphStyle("lead", parent=BODY, fontSize=9, leading=11.5, textColor=INK, spaceBefore=4, spaceAfter=8)
 FIND = ParagraphStyle("find", parent=BODY, fontSize=8.5, leading=10.5, spaceAfter=3)
 
 
@@ -369,11 +387,20 @@ def _codes(v):
 
 
 def variable_definitions(out, code_hash):
+    """01_variable_definitions.pdf (A-G), plus 01a (A-B: parameters and variables) and 01b (C-G: covariates,
+    models, code lists) for the one-file PDF, which puts the measures document's variable table between them."""
+    ab, cg = _defs_story(code_hash)
+    doc(out / "01_variable_definitions.pdf", ab + [PageBreak()] + cg)
+    doc(out / "01a_parameters_and_variables.pdf", _defs_story(code_hash)[0])
+    doc(out / "01b_covariates_models_code_lists.pdf", _defs_story(code_hash)[1])
+
+
+def _defs_story(code_hash):
     S = U.SPEC
     s = [Paragraph("Variables, models and code lists", H1), p(STUDY, BODY), p(f"Code {code_hash}.", SMALL),
          p("Authoritative sources: docs/UTI-STUDY-DEFINITIONS-2026-11-28.md, pipeline/uti_study.py (study rules) and "
            "pipeline/_config.py (code sets). The code lists below are printed from _config.py, so they are the lists "
-           "the run used. Every estimate is exploratory (no prespecified protocol for the UTI redesign yet).", SMALL),
+           "the run used.", SMALL),
          Spacer(1, 6), Paragraph("A. Study parameters", H2)]
     rows = [["Parameter", "Value"]] + [[p(a), p(b)] for a, b in [
         ("Index UTI window", f"{S['t0_window'][0]} to {S['t0_window'][1]}"),
@@ -395,9 +422,10 @@ def variable_definitions(out, code_hash):
     s.append(styled_table(rows, [2.3 * inch, 5.2 * inch]))
     s += [Spacer(1, 8), Paragraph("B. Cohort, exposure and outcome variables", H2)]
     rows = [["Variable", "Role", "Definition", "Source (OMOP)"]]
-    rows += [[p(a), p(b), p(c), p(d)] for a, b, c, d in VARIABLES]
+    rows += [[p(a), p(b), p(c), p(d)] for a, b, c, d in VARIABLES if keep_text(a + " " + b)]
     s.append(styled_table(rows, [1.4 * inch, 1.0 * inch, 3.6 * inch, 1.5 * inch]))
-    s += [PageBreak(), Paragraph("C. Covariates (propensity score and adjustment)", H2),
+    ab, s = s, []
+    s += [Paragraph("C. Covariates (propensity score and adjustment)", H2),
           p("The Q-B propensity model uses all of these; Q-C leaves out setting, UTI type, culture and complicated "
             "(they describe the index UTI, not the prophylaxis start); Q-D adds the number of eGFR tests in the 2 "
             "years before the landmark. Q-A models use sex, age group, race and ethnicity, income, education, "
@@ -405,7 +433,8 @@ def variable_definitions(out, code_hash):
     rows = [["Name in tables", "Definition"]] + [[p(a), p(b)] for a, b in N.PS_COVARIATES]
     s.append(styled_table(rows, [1.4 * inch, 6.1 * inch]))
     s += [Spacer(1, 8), Paragraph("D. Models", H2)]
-    rows = [["Model", "What it is and how it was fitted", "Tables"]] + [[p(a), p(b), p(c)] for a, b, c in N.MODELS]
+    rows = [["Model", "What it is and how it was fitted", "Tables"]] + [[p(a), p(b), p(c)] for a, b, c in N.MODELS
+                                                                        if keep_text(a + " " + b)]
     s.append(styled_table(rows, [1.4 * inch, 4.7 * inch, 1.4 * inch]))
     s += [PageBreak(), Paragraph("E. Diagnosis code lists (ICD-10-CM and ICD-9-CM)", H2),
           p("Each code is looked up in the CDR and mapped to its standard concepts; '*' = the code and all codes "
@@ -452,7 +481,7 @@ def variable_definitions(out, code_hash):
                  "120 d with no UTI code within +/-3 d; (c) a long-term antibiotic code with a prescription within "
                  "90 d.", TINY)])
     s.append(styled_table(rows, [0.9 * inch, 2.0 * inch, 4.6 * inch]))
-    doc(out / "01_variable_definitions.pdf", s)
+    return ab, s
 
 
 # ------------------------------------------------------------------------------------------------- 02
@@ -495,12 +524,14 @@ def demographics(out, tabs, code_hash):
              [("n_all", "All"), ("n_nitrofurantoin_fosfomycin", "Nitrofurantoin or fosfomycin"),
               ("n_tmp_smx", "TMP-SMX"), ("n_fluoroquinolone", "Fluoroquinolone"), ("n_beta_lactam", "Beta-lactam")],
              False)]
+    plan = [x for x in plan if keep("Q-A" if x[0] == "table1" else "Q-B")]
     for tid, head, groups, full in plan:
         t = tabs.get(f"U01.{tid}")
         if not t:
             continue
         df = t["df"]
-        s += [PageBreak() if not full else Spacer(1, 6), Paragraph(head, H2)]
+        s += [PageBreak() if not full and PAPER == "all" else Spacer(1, 6),
+              Paragraph(head if PAPER == "all" else head.split(". ", 1)[1], H2)]
         if full:
             s.append(rich("First-line = nitrofurantoin, fosfomycin or TMP-SMX (IDSA 2010). Fluoroquinolone and "
                           "beta-lactam are the main alternatives; other or several = another class or two classes "
@@ -534,7 +565,9 @@ def demographics(out, tabs, code_hash):
 # ------------------------------------------------------------------------------------------------- 03
 def flow_figure(tabs, path_base):
     parts = [("Incident UTI cohort (Q-A, recurrence)", "U01.flow"), ("Q-B: first antibiotic class (new users)", "U01.cer_flow"),
-             ("Q-C: prophylaxis", "U01.proph_flow"), ("Q-D: recurrent UTI and kidney function (paper 2)", "U01.kid_flow")]
+             ("Q-C: prophylaxis", "U01.proph_flow"), ("Q-D: recurrent UTI and kidney function (parked)", "U01.kid_flow")]
+    qof = {"U01.flow": "any", "U01.cer_flow": "Q-B", "U01.proph_flow": "Q-C", "U01.kid_flow": "Q-D"}
+    parts = [(a, b) for a, b in parts if qof[b] == "any" or keep(qof[b])]
     parts = [(a, tabs[b]["df"], N.FLOW_REASONS.get(b, [])) for a, b in parts if b in tabs]
     nrow = sum(len(d) for _, d, _ in parts) + len(parts)
     fig, ax = plt.subplots(figsize=(13, 0.62 * nrow + 0.9))
@@ -606,12 +639,13 @@ AMAP = [
 
 
 def analysis_diagram(path_base):
-    n = sum(len(a) for _, _, a in AMAP)
-    fig, ax = plt.subplots(figsize=(13, 0.42 * n + 0.5 * len(AMAP) + 0.9))
-    H = n * 1.0 + len(AMAP) * 0.7
+    amap = [x for x in AMAP if keep(x[0])]
+    n = sum(len(a) for _, _, a in amap)
+    fig, ax = plt.subplots(figsize=(13, 0.42 * n + 0.5 * len(amap) + 0.9))
+    H = n * 1.0 + len(amap) * 0.7
     ax.axis("off"); ax.set_xlim(0, 13); ax.set_ylim(-0.3, H + 0.3)
     y = H
-    for q, qlab, items in AMAP:
+    for q, qlab, items in amap:
         y0 = y
         for text, tid, sens in items:
             x = 3.1 if sens else 2.6
@@ -760,9 +794,10 @@ def model_rows(df, est, lo, hi, groupcols, labcols):
 
 
 def figures(tabs, figdir, captions):
-    fig_concordance(tabs, figdir, captions)
-    fig_trend(tabs, figdir, captions)
-    t = tabs.get("U01.pr_nonfirst")
+    if keep("Q-A"):
+        fig_concordance(tabs, figdir, captions)
+        fig_trend(tabs, figdir, captions)
+    t = tabs.get("U01.pr_nonfirst") if keep("Q-A") else None
     if t:
         forest(model_rows(t["df"], "PR", "PR_lo", "PR_hi", ["variable"], ["level"]),
                "Non-first-line antibiotic, uncomplicated cystitis", "Adjusted prevalence ratio (95% CI)",
@@ -770,7 +805,7 @@ def figures(tabs, figdir, captions):
                "Adjusted prevalence ratios of a non-first-line antibiotic (fluoroquinolone or beta-lactam) in "
                "uncomplicated cystitis, women 18-64. Modified Poisson, mutually adjusted, with EHR site. Reference "
                "levels omitted.")
-    t = tabs.get("U01.cer_hr")
+    t = tabs.get("U01.cer_hr") if keep("Q-B") else None
     if t:
         d = t["df"]
         d = d.loc[d["outcome"].str.contains("12 months")]
@@ -778,13 +813,13 @@ def figures(tabs, figdir, captions):
                "First antibiotic class vs nitrofurantoin/fosfomycin", "Hazard ratio (95% CI)", "fig6_forest_qb",
                figdir, captions, "Q-B hazard ratios vs nitrofurantoin/fosfomycin: IPTW Cox with site strata and "
                "robust SE, doubly robust, and lower-UTI-only versions.")
-    t = tabs.get("U01.recur_predictors")
+    t = tabs.get("U01.recur_predictors") if keep("Recur.") else None
     if t:
         forest(model_rows(t["df"], "HR", "lo", "hi", ["variable"], ["level"]), "Recurrence within 12 months",
                "Adjusted hazard ratio (95% CI)", "fig7_forest_recurrence", figdir, captions,
                "Mutually adjusted hazard ratios for recurrence within 12 months of the index UTI (Cox, site "
                "strata, robust SE). Each group header names its reference level.")
-    t = tabs.get("U01.proph_hr")
+    t = tabs.get("U01.proph_hr") if keep("Q-C") else None
     if t:
         forest(model_rows(t["df"], "HR", "lo", "hi", ["analysis"], ["comparison"]), "Prophylaxis vs nitrofurantoin",
                "Hazard ratio (95% CI)", "fig8_forest_prophylaxis", figdir, captions,
@@ -793,47 +828,93 @@ def figures(tabs, figdir, captions):
 
 
 # ------------------------------------------------------------------------------------------------- 05
+def _summary_q(q):
+    return "Recur." if q.startswith("Who has") else q[:3]
+
+
 def summary_story():
+    intro = ("Adults in All of Us treated for a first UTI in a year, 2008-2023: [b]38,772 people[/b], median "
+             "follow-up 6.6 years. ")
+    if PAPER == "2":
+        intro += ("Paper 2 compares first antibiotics in [b]24,302 new users[/b] of one class and prophylaxis agents "
+                  "in [b]4,014 people[/b]. ")
     s = [Paragraph("Summary of findings", H1),
-         rich("Adults in All of Us treated for a first UTI in a year, 2008-2023: [b]38,772 people[/b], median "
-              "follow-up 6.6 years. For each question: what was done, what was found (key numbers in "
-              "{{colour}}), and what it means. The tables behind each line follow, by question.", BODY9),
+         rich(intro + "For each question: what was done, what was found (key numbers in [b]bold[/b]), and what it "
+              "means. The tables behind each line follow, by question.", BODY9),
          Spacer(1, 4)]
+    summ = [r for r in N.SUMMARY if keep(_summary_q(r[0]))]
     rows = [[p("Question", SMALL), p("What was done", SMALL), p("What we found", SMALL), p("What it means", SMALL)]]
-    for q, how, found, means in N.SUMMARY:
+    for q, how, found, means in summ:
         rows.append([rich(f"[b]{q}[/b]", SMALL), rich(how, TINY), rich(found, SMALL), rich(means, SMALL)])
     t = Table(rows, colWidths=[1.55 * inch, 2.1 * inch, 4.15 * inch, 2.2 * inch], repeatRows=1)
     st = [("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eef2ff")), ("VALIGN", (0, 0), (-1, -1), "TOP"),
           ("LINEBELOW", (0, 0), (-1, -1), 0.4, colors.HexColor("#cbd5e1")),
           ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3)]
-    for r in range(1, len(rows)):
-        if N.SUMMARY[r - 1][0].startswith("Q-A"):
-            st.append(("BACKGROUND", (0, r), (0, r), colors.HexColor("#fff7ed")))
     t.setStyle(TableStyle(st))
     s += [t, Spacer(1, 4), p(N.SUMMARY_FOOT, TINY)]
     return s
 
 
-def results(out, tabs, code_hash):
-    s = summary_story()
-    s += [PageBreak(), Paragraph("How to read the tables", H2),
-          p(f"Code {code_hash}. Every estimate is exploratory. Each table has a number, a plain title and one "
+# Figures shown inside their question's results section (the cohort flow and analysis map are methods figures).
+SECTION_FIGS = {"qa": ["fig3_concordance_uncomplicated", "fig5_forest_nonfirstline"], "qa_time": ["fig4_trend_uncomplicated"],
+                "qb": ["fig6_forest_qb"], "recur": ["fig7_forest_recurrence"], "qc": ["fig8_forest_prophylaxis"]}
+FIG_START = 4   # figures 1-3 are the code workflow, analysis map and cohort flow (methods and cohort chapters)
+
+
+def figure_flowables(png, num, caption):
+    from reportlab.platypus import Image
+    img = Image(str(png))
+    w = 9.6 * inch
+    h = img.imageHeight * w / img.imageWidth
+    if h > 6.2 * inch:
+        h = 6.2 * inch
+        w = img.imageWidth * h / img.imageHeight
+    img.drawWidth, img.drawHeight = w, h
+    return [CondPageBreak(h + 0.9 * inch), rich(f"[b]Figure {num}.[/b] " + caption, FIND), Spacer(1, 4), img,
+            Spacer(1, 12)]
+
+
+def how_to_read(code_hash):
+    return (f"Code {code_hash}. Each table has a number, a plain title and one "
             "sentence on what it shows; the method and the U01 table name are at the bottom. Estimates are given as "
             "the ratio and its 95% confidence interval, e.g. 1.10 (1.03-1.19); 1 (ref.) marks the reference level. "
             "'n (%)' cells give the number and the row percentage. Masked: counts 1-20 are shown as <=20, cells next "
-            "to them are hidden, and a ratio, risk or CIF is shown only when each compared group has >= 21 events.",
-            BODY9)]
-    qn = 0
+            "to them are hidden, and a ratio, risk or CIF is shown only when each compared group has >= 21 events.")
+
+
+def results(out, tabs, code_hash, captions=None):
+    """05_results_by_question.pdf (whole), plus the pieces the one-file PDF orders: 05_summary.pdf,
+    05_section_<key>.pdf (each question's tables, then its figures), 05_sections.txt and 05_how_to_read.txt."""
+    cap = dict(captions or [])
+    figdir = out / "08_figure_pack"
+    doc(out / "05_summary.pdf", summary_story(), land=True)
+    (out / "05_how_to_read.txt").write_text(how_to_read(code_hash))
+    s = summary_story() + [PageBreak(), Paragraph("How to read the tables", H2), p(how_to_read(code_hash), BODY9)]
+    qn, fn, order = 0, FIG_START, []
     for sec, lead, tids in SECTIONS:
+        if lead and not keep(LEAD_Q[lead]):
+            continue
         have = [t for t in tids if f"U01.{t}" in tabs]
         if not have:
             continue
         qn += 1
-        s += [PageBreak() if qn > 1 else Spacer(1, 10), Paragraph(f"{qn}. {sec}", H2)]
-        if lead:
-            s.append(rich(N.QUESTION_LEAD[lead], LEAD))
-        for i, t in enumerate(have, 1):
-            s += tab_block(t, tabs[f"U01.{t}"], f"{qn}.{i}")
+        figs = [f for f in SECTION_FIGS.get(lead, []) if f in cap and (figdir / f"{f}.png").exists()]
+
+        def part(qn=qn, sec=sec, lead=lead, have=have, figs=figs, fn=fn):   # fresh flowables for each document
+            out_ = [Paragraph(f"{qn}. {sec}", H2)]
+            if lead:
+                out_.append(rich(N.QUESTION_LEAD[lead], LEAD))
+            for i, t in enumerate(have, 1):
+                out_ += tab_block(t, tabs[f"U01.{t}"], f"{qn}.{i}")
+            for k, f in enumerate(figs):
+                out_ += figure_flowables(figdir / f"{f}.png", fn + k, cap[f])
+            return out_
+        key = lead or "disclosure"
+        doc(out / f"05_section_{key}.pdf", part(), land=True)
+        order.append(f"{key}\t{qn}. {sec}")
+        s += [PageBreak() if qn > 1 else Spacer(1, 10)] + part()
+        fn += len(figs)
+    (out / "05_sections.txt").write_text("\n".join(order) + "\n")
     doc(out / "05_results_by_question.pdf", s, land=True)
 
 
@@ -852,7 +933,7 @@ def notebook(out):
 
 def irb(out):
     (out / "07_IRB_record.md").write_text(
-        "# IRB record: UTI, recurrence and antibiotics (RUTI-RCC workspace)\n\n"
+        f"# IRB record: {STUDY} (RUTI-RCC workspace)\n\n"
         "| Field | Value |\n|---|---|\n"
         "| IRB of record | All of Us Research Program central IRB covers Researcher Workbench use; local "
         "determination: to be confirmed by Jonathan |\n"
@@ -861,7 +942,12 @@ def irb(out):
         "The IRB bundle stays local (STUDY-LIFECYCLE stage 5). No participant data in this packet.\n")
 
 
-def main(all_tables, out_dir):
+def main(all_tables, out_dir, paper="all"):
+    global PAPER, STUDY
+    PAPER = str(paper)
+    STUDY = PAPER_STUDY.get(PAPER, STUDY)
+    MP.STUDY = STUDY
+    MP.PAGE_NUMBERS = False
     out = Path(out_dir); out.mkdir(parents=True, exist_ok=True)
     figdir = out / "08_figure_pack"; figdir.mkdir(exist_ok=True)
     txt = Path(all_tables).read_text()
@@ -877,14 +963,14 @@ def main(all_tables, out_dir):
     flow_figure(tabs, out / "03_cohort_flow")
     analysis_diagram(out / "04_analysis_diagram")
     for src, name, cap in (("03_cohort_flow", "fig1_cohort_flow", "Cohort construction for the incident-UTI cohort, "
-                            "Q-B and Q-C: persons remaining after each step and persons excluded (masked)."),
+                            "Q-B and Q-C (as they apply to this packet): persons remaining after each step and persons excluded (masked)."),
                            ("04_analysis_diagram", "fig2_analysis_map", "Analysis map: each question, its main "
                             "analyses, its sensitivity analyses and controls, and the U01 table that holds it.")):
         for ext in ("png", "pdf"):
             (figdir / f"{name}.{ext}").write_bytes((out / f"{src}.{ext}").read_bytes())
         captions.append((name, cap))
     figures(tabs, figdir, captions)
-    results(out, tabs, code_hash)
+    results(out, tabs, code_hash, captions)
     notebook(out)
     irb(out)
     (figdir / "CAPTIONS.md").write_text("# Figure pack: names and captions\n\n"
@@ -893,4 +979,4 @@ def main(all_tables, out_dir):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "all")
