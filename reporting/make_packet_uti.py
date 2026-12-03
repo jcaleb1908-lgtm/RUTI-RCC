@@ -66,11 +66,10 @@ def keep_text(t):
 p, styled_table, doc, H1, H2, SMALL, TINY, BODY = MP.p, MP.styled_table, MP.doc, MP.H1, MP.H2, MP.SMALL, MP.TINY, MP.BODY
 INK, MUTED, ACCENT, ACCENT2 = MP.INK, MP.MUTED, MP.ACCENT, MP.ACCENT2
 GREY = "#9ca3af"
-HL = "#b45309"            # highlight colour for key numbers
+HL = INK                  # key numbers: bold, same colour as the text (formal document)
 H3 = MP.SS["Heading3"]
 BODY9 = ParagraphStyle("body9", parent=BODY, fontSize=9, leading=11.5)
-LEAD = ParagraphStyle("lead", parent=BODY, fontSize=9, leading=11.5, textColor=INK, backColor="#f1f5f9",
-                      borderPadding=5, spaceBefore=4, spaceAfter=8)
+LEAD = ParagraphStyle("lead", parent=BODY, fontSize=9, leading=11.5, textColor=INK, spaceBefore=4, spaceAfter=8)
 FIND = ParagraphStyle("find", parent=BODY, fontSize=8.5, leading=10.5, spaceAfter=3)
 
 
@@ -840,7 +839,7 @@ def summary_story():
         intro += ("Paper 2 compares first antibiotics in [b]24,302 new users[/b] of one class and prophylaxis agents "
                   "in [b]4,014 people[/b]. ")
     s = [Paragraph("Summary of findings", H1),
-         rich(intro + "For each question: what was done, what was found (key numbers in {{colour}}), and what it "
+         rich(intro + "For each question: what was done, what was found (key numbers in [b]bold[/b]), and what it "
               "means. The tables behind each line follow, by question.", BODY9),
          Spacer(1, 4)]
     summ = [r for r in N.SUMMARY if keep(_summary_q(r[0]))]
@@ -851,9 +850,6 @@ def summary_story():
     st = [("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eef2ff")), ("VALIGN", (0, 0), (-1, -1), "TOP"),
           ("LINEBELOW", (0, 0), (-1, -1), 0.4, colors.HexColor("#cbd5e1")),
           ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3)]
-    for r in range(1, len(rows)):
-        if summ[r - 1][0].startswith("Q-A" if PAPER != "2" else "Q-B"):
-            st.append(("BACKGROUND", (0, r), (0, r), colors.HexColor("#fff7ed")))
     t.setStyle(TableStyle(st))
     s += [t, Spacer(1, 4), p(N.SUMMARY_FOOT, TINY)]
     return s

@@ -113,10 +113,61 @@ def scan_table(md, paper):
     return "\n".join(out)
 
 
+# Each document opens with a note about the document itself (lifecycle stage, "no counts in this file", where
+# other files are). In this formal PDF those notes are not printed; where a note also says something about the
+# content (how citations were checked, which policy applies, what a column means), that part is printed as text.
+NOTE_TEXT = {
+    "DATA-MANAGEMENT-DISCLOSURE-UTI-ABX-2026-11-29.md":
+        "Rules come from the All of Us Data User Code of Conduct (DUCC), the Data and Statistics Dissemination Policy "
+        "(DSDP) and the Workbench 2.0 guide (section 7). The policy threshold (no count 1–20, shown or derivable) is "
+        "to be rechecked on the program's policy page before submission; date of check: ____.",
+    "EXPECTED-LIMITATIONS-UTI-ABX-2026-11-29.md":
+        "Analysis IDs refer to the analysis map (chapter 3.3). These limitations come from the literature, the known "
+        "All of Us limitations (AL1–AL12) and the RUTI-RCC study.",
+    "EXPECTED-LIMITATIONS-UTI-CER-2026-11-29.md":
+        "The \"what v4 shows\" column uses the masked U01 v4 output. Analysis IDs refer to the analysis map "
+        "(chapter 3.3).",
+    "LIT-REVIEW-UTI-ABX-2026-11-29.md":
+        "Citation rule: each PMID and DOI below was read from the PubMed record (NCBI E-utilities esummary/efetch) on "
+        "2026-11-29. Anything not found there is marked `UNCONFIRMED (looked: <where>, <date>)`. Results quoted are "
+        "as the abstract reports them; full texts were not read, so methods detail beyond the abstract is a lead for "
+        "the next pass.",
+    "LIT-REVIEW-UTI-CER-2026-11-29.md":
+        "The search log and the full paper table (P1–P20) are in the paper 1 literature review; every PMID and DOI "
+        "there was read from PubMed on 2026-11-29. This section draws out what bears on paper 2. Results are as the "
+        "abstracts report them; full texts not read.",
+    "MEASURES-UTI-ABX-2026-11-29.md":
+        "The full variable table (32 variables) follows the one-line definitions below. Code sets are resolved by "
+        "name in the CDR; nothing is typed as a concept ID.",
+    "MEASURES-UTI-CER-2026-11-29.md":
+        "Cohort, UTI episode, course, covariate and survey definitions are those of paper 1 (one-line definitions "
+        "above); this table lists only what paper 2 adds. Code: `pipeline/uti_study.py`.",
+    "RESULTS-SUMMARY-UTI-CER-2026-11-29.md":
+        "Source: the masked U01 v4 output (code `269ef38612d7`, CDR C2025Q4R6). Only estimates and masked aggregates "
+        "already in that file appear here; no count of 1–20 is shown. Table names are given so each number can be "
+        "traced.",
+}
+
+
+def formal(doc, key, text):
+    """Drops the document's opening note (a '>' block) and prints NOTE_TEXT in its place, if any."""
+    if key != "intro" or ">" not in text:
+        return text
+    lines, out, done = text.splitlines(), [], False
+    for line in lines:
+        if line.startswith(">"):
+            if not done and NOTE_TEXT.get(doc):
+                out.append(NOTE_TEXT[doc])
+            done = True
+            continue
+        out.append(line)
+    return "\n".join(out)
+
+
 # ---------------------------------------------------------------------------------------------------- the plan
 def plan(paper, pk):
     """[(part, [(chapter number, chapter title, [items])])]. Items: ('md', doc, selector[, note]),
-    ('file', doc), ('pdf', path), ('img', path, figure number, caption), ('note', html), ('howto',)."""
+    ('file', doc), ('pdf', path), ('img', path, figure number, caption), ('howto',), ('map',)."""
     sec = dict(l.split("\t") for l in (pk / "05_sections.txt").read_text().splitlines() if l)
     if paper == "1":
         C, L, P, E, M = ("CONCEPT-UTI-ABX-2026-11-29.md", "LIT-REVIEW-UTI-ABX-2026-11-29.md",
@@ -150,22 +201,11 @@ def plan(paper, pk):
         rs_cohort = [("md", RS, "intro"), ("md", RS, "1.")]
     last = len(res) + 3
     res.append((f"4.{last}", "Disclosure check of every table", [("pdf", pk / "05_section_disclosure.pdf")]))
-    lit_note = ("<p>The literature review is the full search. The novelty paragraph from the concept and the earlier "
-                "web scan from the feasibility check (2026-11-28) are placed here so the literature is read in one "
-                "place. The scan's last column says where each of its papers is in the review's paper table, so a "
-                "paper listed twice can be read as one.</p>")
-    lim_note = ("<p>One list of limitations. The table is the full list (L#) with the analysis that answers each. "
-                "The concept's list of All of Us limitations (AL#) and the literature review's limitations from "
-                "prior work point to rows of the same table and are kept below it.</p>")
-    var_note = ("<p>Every definition in one place, from general to specific: the rules that apply to every "
-                "variable, the study parameters and a one-line definition of each variable (printed from the code "
-                "that ran), the full specification of each variable (window, coding, missing data, source), then "
-                "the covariates, the models and every code list.</p>")
     return [
         ("Part 1. Summary", [("1.1", "Summary of findings", [("pdf", pk / "05_summary.pdf")])]),
         ("Part 2. Background: the question and why it is worth asking", [
             ("2.1", "The question", [("md", C, "intro"), ("md", C, "1."), ("md", C, "2."), ("md", C, "3.")]),
-            ("2.2", "Literature and novelty", [("note", lit_note), ("md", L, "intro"), ("md", L, "1."),
+            ("2.2", "Literature and novelty", [("md", L, "intro"), ("md", L, "1."),
                                                ("md", L, "2."), ("md", L, "3."), ("md", L, "4."), ("md", L, "5."),
                                                ("md", C, "4."), ("md", FEAS, "Literature gap check")]),
             ("2.3", "Feasibility, and where this paper sits in the UTI Research Program", [
@@ -175,7 +215,7 @@ def plan(paper, pk):
         ]),
         ("Part 3. Methods", [
             ("3.1", "Protocol v1.0 (signed by the PI, 2026-12-02)", [("md", P, "*")]),
-            ("3.2", "Variables and definitions", [("note", var_note)] + variables),
+            ("3.2", "Variables and definitions", variables),
             ("3.3", "Analysis plan in detail: analysis map and DAG", [
                 ("img", pk / "04_analysis_diagram.png", 2, "Analysis map: each question of this paper, its main "
                  "analyses (blue) and sensitivity analyses and controls (green), why each was done, and the table "
@@ -193,7 +233,7 @@ def plan(paper, pk):
              [("pdf", pk / "02_demographics_socioeconomic.pdf")]),
         ] + res),
         ("Part 5. " + ("What the paper states, and its limitations" if discussion else "Limitations"), [
-            ("5.1", "Limitations", discussion + [("note", lim_note), ("md", E, "*"), ("md", C, "7."),
+            ("5.1", "Limitations", discussion + [("md", E, "*"), ("md", C, "7."),
                                                  ("md", L, "6.")]),
         ]),
         ("Part 6. Records", [
@@ -214,6 +254,7 @@ CSS_EXTRA = """
          break-after: avoid; page-break-after: avoid; }
 h2, h3 { break-after: avoid; page-break-after: avoid; }
 .wide figure img { max-height: 6.6in; }
+blockquote { background:none; border:none; margin:6px 0; padding:0; }
 figure { margin: 8px 0 14px; } figcaption { font-size:9pt; margin-bottom:6px; }
 """
 
@@ -224,8 +265,6 @@ def html_page(inner):
 
 def item_html(it, paper, used, chap_label, howto):
     kind = it[0]
-    if kind == "note":
-        return f"<div class='note'>{it[1]}</div>"
     if kind == "howto":
         return "<h2>How to read the results tables</h2><p>" + html.escape(howto) + "</p>"
     if kind == "img":
@@ -236,16 +275,22 @@ def item_html(it, paper, used, chap_label, howto):
     if kind == "file":
         used.where[(it[1], "(whole file)")] = chap_label
         body = PD.body_of(DOCS / it[1])
+        body = re.sub(r"\s*\(STUDY-LIFECYCLE stage 4\)\. Read with pandas\.read_csv\([^)]*\)\.", ".", body)
+        nice = {"ANALYSIS-MAP": "Analysis map: every analysis, why it was done and the table that holds it",
+                "VARIABLE_DEFINITIONS": "Full specification of each variable",
+                "dag": "Directed acyclic graph (DAG), dagitty syntax"}
+        for k, v in nice.items():
+            if it[1].startswith(k):
+                body = re.sub(r"<h1>[^<]*</h1>", f"<h2>{html.escape(v)}</h2>", body, count=1)
         wide = " wide" if it[1].endswith(".csv") else ""
-        return (f"<div class='part{wide}'><p class='from'>From {html.escape(it[1])} (whole file)</p>{body}</div>")
+        return f"<div class='part{wide}'>{body}</div>"
     _, doc, sel = it[:3]
     out = []
     for key, text in used.take(doc, sel, chap_label):
         if doc == FEAS and key.startswith("Literature gap check"):
             text = scan_table(text, paper)
         label = "start" if key == "intro" else key
-        tag = " (start)" if key == "intro" else ""
-        out.append(f"<p class='from'>From {html.escape(short(doc))}{tag}</p>" + md_html(text))
+        out.append(md_html(formal(doc, key, text)))
     return "".join(out)
 
 
@@ -347,8 +392,7 @@ def main(pack, paper, out):
                 if cur is None:
                     cur = {"path": None, "html": [], "chapters": []}
                 if head:
-                    cur["html"].append(f"<div class='banner'>{html.escape(part)}</div>"
-                                       f"<h1 class='chap'>{html.escape(label)}</h1>")
+                    cur["html"].append(f"<h1 class='chap'>{html.escape(label)}</h1>")
                     cur["chapters"].append((part, label))
                     head = False
                 cur["html"].append(map_html(used) if it[0] == "map" else item_html(it, paper, used, label, howto))
