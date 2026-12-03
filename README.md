@@ -100,6 +100,17 @@ Every table now ends with a `Method:` line: what the table or model is, what it 
 
 If the run stops because the F03 state is missing, change `STAGE` to `"uti_full"` in `RUN_IN_WORKBENCH.py` (rebuilds F00–F03 first; longer).
 
+### 2.2 Reviewer notebook (reproduces both projects' tables)
+
+`UTI-PROGRAM-Reviewer-notebook-U01v4.ipynb` (built by `reporting/make_review_notebook.py`) holds the complete code of version `269ef38612d7` and needs no Git resource.
+
+1. JupyterLab file browser: Upload (arrow-up icon), choose `UTI-PROGRAM-Reviewer-notebook-U01v4.ipynb`, and open it. Raise the app's autostop first (F02 and F03 take the longest).
+2. Section 1 already holds this workspace's values (`CDR = "wb-silky-artichoke-2408.C2025Q4R6"`, `BUCKET = "ruti_runs"`); a reviewer in another workspace changes those two lines.
+3. Run > Run All Cells. Section 3 must print `Code fingerprint: 269ef38612d7` and `All 20 files match the published version.`; section 5 prints the table counts (published: 56 U01, 31 F00-F03); section 6 prints the comparison with the published tables.
+4. Download `REVIEW_TABLES_U01v4.txt` from the home folder (right-click > Download) and send it with the printed output of sections 3, 5 and 6. Never download `internal_unmasked/` or `state/`.
+
+The run makes a new run folder and deletes nothing (`CLEAN_OUTPUTS = False`).
+
 ## 3. Decisions (PI, protocol §16)
 
 Every D1–D21 decision is a named switch in `pipeline/_config.py` `DECISIONS`, set to the protocol's proposed value. **The PI approved all of them as proposed on 2026-11-28.** D18 (funding): the PI expects funding if the analysis is significant, so the team runs the blind cohort on Jonathan's free credits, which expire **2026-12-24** (buckets may be deleted then). Copy each ALL_TABLES.txt out the day it runs, and move to a funded pod before the credits end.
